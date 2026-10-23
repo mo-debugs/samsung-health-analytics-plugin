@@ -1,0 +1,91 @@
+"""End-to-end test on a tiny synthetic export: ingest -> analytics -> dashboard render."""
+
+import json
+from datetime import date, timedelta
+
+import pytest
+
+from shealth import analytics as an
+from shealth import dashboard
+from shealth.ingest import ingest
+
+TS = "20250101000000"
+
+
+def write_csv(d, key, header, rows):
+    lines = [f"com.samsung.{key},7010053,1", ",".join(header)] + [",".join(map(str, r)) + "," for r in rows]
+    (d / f"com.samsung.{key}.{TS}.csv").write_text("\n".join(lines) + "\n")
+
+
+@pytest.fixture()
+def export(tmp_path):
+    d = tmp_path / "export"
+    d.mkdir()
+    hr, steps, sleep, vit = [], [], [], []
+    # 20 days in A (UTC+01:00) with one trip day (UTC+05:30), then 20 days in B (UTC+03:00)
+    days = [(date(2025, 1, 1) + timedelta(i), "UTC+0100", 5000) for i in range(20)]
+    days += [(date(2025, 3, 1) + timedelta(i), "UTC+0300", 9000) for i in range(20)]
+    days[5] = (days[5][0], "UTC+0530", 20000)
+    for day, tz, n in days:
+        hr.append([f"{day} 10:00:00.000", tz, 60])
+        steps.append([f"{day} 00:00:00.000", -2, n, n * 0.75, n * 0.04])
+        steps.append([f"{day} 00:00:00.000", 0, n // 2, 0, 0])  # per-device row must be ignored
+        sleep.append([f"{day - timedelta(1)} 22:30:00.000", f"{day} 02:00:00.000", tz, 210, 70, 90])
+        sleep.append([f"{day} 02:30:00.000", f"{day} 05:00:00.000", tz, 150, 0, 0])
+        vit.append([f"{day} 00:00:00.000", 80, 55, 60])
+    write_csv(d, "shealth.tracker.heart_rate", ["com.samsung.health.heart_rate.start_time", "com.samsung.health.heart_rate.time_offset", "com.samsung.health.heart_rate.heart_rate"], hr)
+    write_csv(d, "shealth.step_daily_trend", ["day_time", "source_type", "count", "distance", "calorie"], steps)
+    write_csv(d, "shealth.sleep", ["com.samsung.health.sleep.start_time", "com.samsung.health.sleep.end_time", "com.samsung.health.sleep.time_offset", "sleep_duration", "sleep_score", "efficiency"], sleep)
+    write_csv(d, "shealth.vitality_score", ["day_time", "total_score", "shr_value", "shrv_value"], vit)
+    periods = tmp_path / "periods.toml"
+    periods.write_text(
+        '[[period]]\nname = "A"\nstart = "2025-01-01"\nend = "2025-01-31"\ntz_offsets = ["+01:00"]\n\n'
+        '[[period]]\nname = "B"\nstart = "2025-03-01"\nend = "2025-03-31"\ntz_offsets = ["+03:00"]\n'
+    )
+    return d, tmp_path / "health.duckdb", periods
+
+
+def test_pipeline(export, monkeypatch, tmp_path):
+    src, db, periods = export
+    result = ingest(src, db)
+    assert "health.sleep_stage" in result["missing_sources"]
+    monkeypatch.setattr(an, "DB_PATH", db)
+    monkeypatch.setattr(an, "PERIODS_PATH", periods)
+
+    cmp = an.compare_periods(metrics=["steps", "sleep_h", "sleep_segments"])
+    assert {d["period"]: d["travel_days"] for d in cmp["days"]} == {"A": 1, "B": 0}
+    steps = next(m for m in cmp["metrics"] if m["metric"] == "steps")
+    assert steps["A"]["mean"] == 5000  # merged total only, trip day excluded
+    assert steps["delta_pct"] == 80.0
+    seg = next(m for m in cmp["metrics"] if m["metric"] == "sleep_segments")
+    assert seg["B"]["mean"] == 2  # two sessions merged into one night
+    sleep_h = next(m for m in cmp["metrics"] if m["metric"] == "sleep_h")
+    assert sleep_h["A"]["mean"] == 6.0
+
+    timing = an.sleep_timing()
+    assert timing["A"]["bedtime"] == "23:30"  # 22:30 UTC at +01:00
+    assert timing["B"]["pct_split_nights"] == 100
+
+    offsets = {r["utc_offset"] for r in an.detect_locations(min_days=1)}
+    assert {"+01:00", "+03:00", "+05:30"} <= offsets
+
+    with pytest.raises(ValueError):
+        an.run_sql("delete from daily")
+
+    t = an.trips(min_days=1)
+    assert [x["utc_offset"] for x in t["trips"]] == ["+05:30"]  # found without any config
+    assert t["away_days"] == 1
+
+    # without a periods file: last 90 days vs the 90 before
+    monkeypatch.setattr(an, "PERIODS_PATH", tmp_path / "missing.toml")
+    assert [p["name"] for p in an.load_periods()] == ["Previous 90 days", "Last 90 days"]
+    adhoc = an.compare_periods(a_range="2025-01-01..2025-01-20", b_range="2025-03-01..2025-03-20", metrics=["steps"])
+    assert adhoc["metrics"][0]["delta_pct"] == 80.0
+    monkeypatch.setattr(an, "PERIODS_PATH", periods)
+
+    out = dashboard.render(dashboard.build_payload({"headline": "test", "unknown_key": "dropped"}), tmp_path / "d.html")
+    html = out.read_text()
+    assert "<title>A vs B</title>" in html
+    payload = json.loads(html.split("const D = ", 1)[1].split(";\nconst NS", 1)[0])
+    assert payload["headline"] == "test"
+    assert "unknown_key" not in payload

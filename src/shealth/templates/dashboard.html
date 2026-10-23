@@ -1,0 +1,724 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a two-city ledger. Summary strip first, then the 24h clock as the hero,
+   then the scorecard, month-by-month small multiples, the day calendar, sleep and plan. */
+:root {
+  --bg: #f3f5f7;
+  --surface: #fcfcfd;
+  --ink: #0e1116;
+  --ink-2: #4a5160;
+  --muted: #7d838e;
+  --grid: #e2e5ea;
+  --axis: #c4c9d1;
+  --hair: rgba(14, 17, 22, .10);
+  --p1: #2a78d6;
+  --p2: #eb6834;
+  --p3: #1baf7a;
+  --p4: #eda100;
+  --other: #a9aeb7;
+  --good: #0ca30c;
+  --good-ink: #006300;
+  --bad: #d03b3b;
+  --bad-ink: #b22c2c;
+  --heat0: #e6e9ed;
+  --heat1: #c9eedd;
+  --heat2: #8fdcb9;
+  --heat3: #45c18f;
+  --heat4: #1a9e6f;
+  --heat5: #0d6e4c;
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0d10; --surface: #14171c; --ink: #eef0f3; --ink-2: #b9bfc9; --muted: #8a909a;
+    --grid: #242930; --axis: #39404a; --hair: rgba(255, 255, 255, .10);
+    --p1: #3987e5; --p2: #d95926; --p3: #199e70; --p4: #c98500; --other: #5d636d;
+    --good: #0ca30c; --good-ink: #3bc43b; --bad: #d03b3b; --bad-ink: #ef6b6b;
+    --heat0: #1d2228; --heat1: #123a2b; --heat2: #146046; --heat3: #198a60; --heat4: #2fb884; --heat5: #6fe3b4;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0d10; --surface: #14171c; --ink: #eef0f3; --ink-2: #b9bfc9; --muted: #8a909a;
+  --grid: #242930; --axis: #39404a; --hair: rgba(255, 255, 255, .10);
+  --p1: #3987e5; --p2: #d95926; --p3: #199e70; --p4: #c98500; --other: #5d636d;
+  --good: #0ca30c; --good-ink: #3bc43b; --bad: #d03b3b; --bad-ink: #ef6b6b;
+  --heat0: #1d2228; --heat1: #123a2b; --heat2: #146046; --heat3: #198a60; --heat4: #2fb884; --heat5: #6fe3b4;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(28px, 4.6vw, 50px); line-height: 1.05; font-weight: 700; letter-spacing: -.02em; max-width: 22ch; }
+h2 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+h3 { font-size: 15px; font-weight: 500; font-family: var(--body); }
+p { margin: 0; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--ink-2); max-width: 65ch; font-size: 16px; }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); }
+
+header.top { display: grid; gap: 14px; padding-block: 8px 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--hair); font-size: 13px; color: var(--ink-2); }
+.chip b { color: var(--ink); font-weight: 600; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+
+.panel { background: var(--surface); border: 1px solid var(--hair); border-radius: 14px; padding: 20px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; margin-bottom: 14px; }
+.panel-head p { color: var(--muted); font-size: 13px; max-width: 60ch; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--hair); border-radius: 14px; padding: 16px; display: grid; gap: 6px; align-content: start; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .big { font: 700 34px/1 var(--display); letter-spacing: -.02em; }
+.tile .from { color: var(--muted); font-size: 12.5px; }
+
+.status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; width: fit-content; }
+.status.good { color: var(--good-ink); }
+.status.bad { color: var(--bad-ink); }
+.status.same { color: var(--muted); }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: center; }
+.clock-wrap { max-width: 460px; width: 100%; margin: 0 auto; }
+.clock-notes { display: grid; gap: 14px; }
+.clock-notes .stat { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: baseline; }
+.clock-notes .stat .v { font: 700 26px/1.1 var(--display); grid-row: span 2; min-width: 4.2ch; }
+.clock-notes .stat .k { color: var(--ink-2); font-size: 14px; }
+.clock-notes .stat .s { color: var(--muted); font-size: 12.5px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-2); align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+table.score { width: 100%; border-collapse: collapse; font-size: 14px; }
+.score th { text-align: left; font: 500 11.5px/1.3 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding: 0 10px 10px; border-bottom: 1px solid var(--grid); }
+.score td { padding: 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+.score tr:last-child td { border-bottom: 0; }
+.score td.v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.score .unit { color: var(--muted); font-size: 12px; display: block; }
+.score .bar { width: 180px; }
+.scroll-x { overflow-x: auto; }
+
+.multiples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.mini { border: 1px solid var(--hair); border-radius: 12px; padding: 12px 12px 6px; min-width: 0; }
+.mini .t { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.mini .t h3 { font-size: 13.5px; color: var(--ink-2); }
+.mini .t .now { font: 600 15px/1 var(--body); font-variant-numeric: tabular-nums; }
+.mini .drift { font-size: 12px; color: var(--muted); }
+
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.sleep-row { display: grid; gap: 8px; padding-block: 10px; border-bottom: 1px solid var(--grid); }
+.sleep-row:last-of-type { border-bottom: 0; }
+.sleep-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink-2); }
+.sleep-stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.action { border: 1px solid var(--hair); border-radius: 12px; padding: 16px; display: grid; gap: 8px; align-content: start; background: var(--bg); }
+.action h3 { font: 700 17px/1.25 var(--display); }
+.action p { color: var(--ink-2); font-size: 14px; }
+.action .target { font: 500 12.5px/1.4 var(--mono); color: var(--ink); border-top: 1px solid var(--grid); padding-top: 8px; }
+.tag { font: 500 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+
+details { font-size: 13px; color: var(--ink-2); margin-top: 10px; }
+summary { cursor: pointer; color: var(--muted); width: fit-content; }
+summary:focus-visible, a:focus-visible { outline: 2px solid var(--p1); outline-offset: 2px; border-radius: 4px; }
+details table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+details td, details th { padding: 3px 12px 3px 0; text-align: left; }
+
+footer { color: var(--muted); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 6px 18px; padding-top: 6px; }
+
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font-family: var(--body); }
+.ax { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.hit { fill: transparent; cursor: crosshair; }
+.hit:hover { fill: var(--ink); fill-opacity: .04; }
+
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; max-width: 260px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+#tip b { font-weight: 600; }
+#tip .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+.empty { color: var(--muted); font-size: 14px; }
+
+@media (max-width: 960px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero, .two { grid-template-columns: minmax(0, 1fr); }
+  .actions { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .multiples { grid-template-columns: minmax(0, 1fr); }
+  .tile .big { font-size: 28px; }
+  .score .bar { width: 110px; }
+  .panel { padding: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .draw { animation: rise .7s ease-out both; }
+  @keyframes rise { from { opacity: .35; transform: scale(.97); } to { opacity: 1; transform: none; } }
+}
+</style>
+
+<div class="wrap" id="app">
+  <header class="top">
+    <div class="eyebrow" id="eyebrow">Samsung Health</div>
+    <h1 id="headline">Health trends</h1>
+    <p class="lede" id="subtitle" hidden></p>
+    <div class="chips" id="periodChips"></div>
+  </header>
+
+  <section class="tiles" id="tiles" aria-label="Biggest differences"></section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>When you move</h2>
+      <p>Average steps in each hour of the day, home days only. Midnight is at the top; the further out the line, the more you walked.</p>
+    </div>
+    <div class="hero">
+      <div class="clock-wrap"><svg id="clock" viewBox="0 0 400 400" role="img" aria-label="24 hour step clock per period"></svg></div>
+      <div class="clock-notes" id="clockNotes"></div>
+    </div>
+    <details><summary>Show as table</summary><div class="scroll-x" id="clockTable"></div></details>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2 id="scoreTitle">Side by side</h2>
+      <p>Daily averages on home days. Effect size (Cohen's d) decides the label: below 0.2 counts as the same.</p>
+    </div>
+    <div class="scroll-x"><table class="score" id="score"></table></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Month by month</h2>
+      <p>The trend Samsung Health does not show you. Background tint marks which period the month belongs to; the last point is the month so far.</p>
+    </div>
+    <div class="multiples" id="multiples"></div>
+    <div class="legend" id="monthLegend" style="margin-top:12px"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Every day</h2>
+      <p>Daily steps. Dots mark travel days, detected from your phone's timezone and left out of the comparisons. The strip shows the period each week belongs to.</p>
+    </div>
+    <div class="scroll-x" id="calWrap"><svg id="cal" role="img" aria-label="Daily steps calendar"></svg></div>
+    <div class="legend" id="calLegend" style="margin-top:12px"></div>
+  </section>
+
+  <section class="panel" id="tripsPanel">
+    <div class="panel-head">
+      <h2 id="tripsTitle">Trips</h2>
+      <p>Found automatically: no check-ins, no location data, just the timezone your phone reported. Each trip is compared with the 30 home days before it.</p>
+    </div>
+    <div class="tiles" id="travelEffect" style="margin-bottom:16px"></div>
+    <div class="scroll-x"><table class="score" id="trips"></table></div>
+  </section>
+
+  <section class="two">
+    <div class="panel">
+      <div class="panel-head"><h2>The night</h2><p>Average bedtime to wake time, and how often the night was split into more than one sleep.</p></div>
+      <div id="sleep"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>The week</h2><p>Average steps per weekday, home days only.</p></div>
+      <svg id="week" viewBox="0 0 440 230" role="img" aria-label="Steps per weekday per period"></svg>
+      <div class="legend" id="weekLegend" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Next 30 days</h2>
+      <p>Written by Claude from the numbers above. Wellness patterns, not medical advice.</p>
+    </div>
+    <div class="actions" id="actions"></div>
+  </section>
+
+  <footer>
+    <span id="generated"></span>
+    <span>Made with samsung-health-trends: your export is processed locally with DuckDB.</span>
+  </footer>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const D = /*__PAYLOAD__*/null;
+const NS = "http://www.w3.org/2000/svg";
+const $ = (s) => document.querySelector(s);
+const PCOL = ["var(--p1)", "var(--p2)", "var(--p3)", "var(--p4)"];
+
+function svg(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function html(tag, attrs, inner) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (inner != null) e.innerHTML = inner;
+  return e;
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ---------- formatting ---------- */
+const fmtInt = (v) => (v == null ? "–" : Math.round(v).toLocaleString("en-US"));
+function clock(h) {
+  if (h == null) return "–";
+  h = ((h % 24) + 24) % 24;
+  let H = Math.floor(h), M = Math.round((h - H) * 60);
+  if (M === 60) { H = (H + 1) % 24; M = 0; }
+  return String(H).padStart(2, "0") + ":" + String(M).padStart(2, "0");
+}
+function hm(v) {
+  if (v == null) return "–";
+  const H = Math.floor(v), M = Math.round((v - H) * 60);
+  return M === 60 ? `${H + 1}h 00m` : `${H}h ${String(M).padStart(2, "0")}m`;
+}
+function fmt(k, v) {
+  if (v == null) return "–";
+  if (k === "sleep_h") return hm(v);
+  if (k === "bedtime_h" || k === "wake_h") return clock(v);
+  if (k === "sleep_segments") return v.toFixed(1);
+  if (Math.abs(v) >= 100) return fmtInt(v);
+  return (Math.round(v * 10) / 10).toString();
+}
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const monthLabel = (ym, long) => { const [y, m] = ym.split("-"); return `${MONTHS[+m - 1]} ${long ? y : "’" + y.slice(2)}`; };
+const dayLabel = (iso) => { const d = new Date(iso + "T00:00:00Z"); return `${DOW[(d.getUTCDay() + 6) % 7]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+const offLabel = (m) => `UTC${m < 0 ? "−" : "+"}${String(Math.floor(Math.abs(m) / 60)).padStart(2, "0")}:${String(Math.abs(m) % 60).padStart(2, "0")}`;
+
+function niceTicks(min, max, n) {
+  if (min === max) { min -= 1; max += 1; }
+  const raw = (max - min) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), e = raw / mag;
+  const step = (e >= 5 ? 10 : e >= 2 ? 5 : e >= 1.5 ? 2 : 1) * mag;
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, out = [];
+  for (let v = lo; v <= hi + step / 2; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+const tickFmt = (v) => (Math.abs(v) >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + "k" : String(+v.toFixed(1)));
+
+/* ---------- tooltip ---------- */
+const tip = $("#tip");
+function bindTip(node, content) {
+  node.addEventListener("pointerenter", () => { tip.innerHTML = typeof content === "function" ? content() : content; tip.hidden = false; });
+  node.addEventListener("pointermove", (ev) => {
+    const r = tip.getBoundingClientRect();
+    let x = ev.clientX + 14, y = ev.clientY + 14;
+    if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+    if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+    tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+  });
+  node.addEventListener("pointerleave", () => { tip.hidden = true; });
+}
+const sw = (c) => `<span class="sw" style="background:${c}"></span>`;
+
+/* ---------- periods & categories ---------- */
+function setup() {
+  const periods = D.periods || [];
+  const color = {};
+  periods.forEach((p, i) => (color[p.name] = PCOL[i] || "var(--other)"));
+  return { periods, color, A: D.compare.a, B: D.compare.b };
+}
+
+/* ---------- header ---------- */
+function header(S) {
+  const sp = D.span;
+  $("#eyebrow").textContent = `Samsung Health · ${dayLabel(sp.first_day).slice(4)} to ${dayLabel(sp.last_day).slice(4)} · ${fmtInt(sp.days)} days`;
+  $("#headline").textContent = D.headline || `${S.A} vs ${S.B}`;
+  if (D.subtitle) { $("#subtitle").textContent = D.subtitle; $("#subtitle").hidden = false; }
+  const dayInfo = Object.fromEntries((D.compare.days || []).map((d) => [d.period, d]));
+  const chips = $("#periodChips");
+  S.periods.forEach((p) => {
+    const d = dayInfo[p.name];
+    const c = html("span", { class: "chip" },
+      `<span class="dot" style="background:${S.color[p.name]}"></span><b>${esc(p.name)}</b> ${monthLabel(p.start.slice(0, 7), true)} to ${p.end >= D.span.last_day ? "now" : monthLabel(p.end.slice(0, 7), true)}` +
+      (d ? ` · ${d.home_days} home days${d.travel_days ? `, ${d.travel_days} away` : ""}` : ""));
+    chips.appendChild(c);
+  });
+  $("#scoreTitle").textContent = `${S.A} → ${S.B}`;
+  $("#generated").textContent = `Generated ${D.generated_at.replace("T", " ")}`;
+}
+
+function statusOf(m) {
+  if (!m.verdict) return null;
+  if (m.verdict.includes("improvement")) return { cls: "good", icon: "▲", text: "Better" };
+  if (m.verdict.includes("decline")) return { cls: "bad", icon: "▼", text: "Worse" };
+  return { cls: "same", icon: "=", text: "Same" };
+}
+function deltaText(m) {
+  if (m.metric === "bedtime_h" || m.metric === "wake_h") {
+    const mins = Math.round((m.delta || 0) * 60);
+    return `${mins > 0 ? "+" : mins < 0 ? "−" : "±"}${Math.abs(mins)} min`;
+  }
+  if (m.delta_pct == null) return "–";
+  return `${m.delta_pct > 0 ? "+" : m.delta_pct < 0 ? "−" : "±"}${Math.abs(m.delta_pct).toFixed(0)}%`;
+}
+
+/* ---------- tiles ---------- */
+function tiles(S) {
+  const byKey = Object.fromEntries(D.compare.metrics.map((m) => [m.metric, m]));
+  const top = (D.signals.biggest_differences || []).slice(0, 4);
+  const wrap = $("#tiles");
+  top.forEach((t) => {
+    const m = byKey[t.metric];
+    const st = statusOf(m);
+    wrap.appendChild(html("div", { class: "tile" },
+      `<div class="label">${esc(m.label)}</div>
+       <div class="big num">${deltaText(m)}</div>
+       ${st ? `<span class="status ${st.cls}">${st.icon} ${st.text}</span>` : ""}
+       <div class="from num">${esc(S.A)} ${fmt(m.metric, m[S.A].mean)} → ${esc(S.B)} ${fmt(m.metric, m[S.B].mean)}</div>`));
+  });
+}
+
+/* ---------- 24h clock ---------- */
+function clockChart(S) {
+  const g = $("#clock"), cx = 200, cy = 200, r0 = 52, R = 150;
+  const names = [S.A, S.B].filter((n) => D.hourly[n]);
+  const max = Math.max(1, ...names.flatMap((n) => D.hourly[n]));
+  const ang = (h) => (h / 24) * Math.PI * 2 - Math.PI / 2;
+  const pt = (h, v) => { const r = r0 + (v / max) * (R - r0), a = ang(h); return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+
+  // rings and hour spokes
+  const ticks = niceTicks(0, max, 2).filter((t) => t > 0 && t <= max);
+  [0, ...ticks].forEach((t) => svg("circle", { cx, cy, r: r0 + (t / max) * (R - r0), fill: "none", stroke: t ? "var(--grid)" : "var(--axis)", "stroke-width": 1 }, g));
+  ticks.forEach((t) => {
+    const y = cy - (r0 + (t / max) * (R - r0));
+    svg("text", { x: cx + 4, y: y - 3, class: "ax" }, g).textContent = tickFmt(t);
+  });
+  for (let h = 0; h < 24; h++) {
+    const [x1, y1] = pt(h, 0), a = ang(h), rr = h % 6 === 0 ? R + 8 : R + 3;
+    svg("line", { x1, y1, x2: cx + rr * Math.cos(a), y2: cy + rr * Math.sin(a), stroke: "var(--grid)", "stroke-width": 1 }, g);
+    if (h % 3 === 0) {
+      const lr = R + 22, t = svg("text", { x: cx + lr * Math.cos(a), y: cy + lr * Math.sin(a) + 4, "text-anchor": "middle", class: "ax" }, g);
+      t.textContent = String(h).padStart(2, "0") + ":00";
+      if (h % 6 === 0) { t.setAttribute("fill", "var(--ink-2)"); t.setAttribute("font-weight", "600"); }
+    }
+  }
+
+  const layer = svg("g", { class: "draw", style: "transform-origin: 200px 200px" }, g);
+  names.forEach((n) => {
+    const v = D.hourly[n];
+    const pts = [];
+    for (let i = 0; i <= 24 * 4; i++) {
+      // smooth by interpolating between hour centres
+      const hf = i / 4, h0 = Math.floor(hf - 0.5 + 24) % 24, h1 = (h0 + 1) % 24, f = (hf - 0.5 + 24) % 1;
+      const val = v[h0] * (1 - f) + v[h1] * f;
+      pts.push(pt(hf, val));
+    }
+    svg("path", { d: "M" + pts.map((p) => p.map((x) => x.toFixed(1)).join(",")).join("L") + "Z", fill: S.color[n], "fill-opacity": 0.12, stroke: S.color[n], "stroke-width": 2, "stroke-linejoin": "round" }, layer);
+  });
+  // peak markers
+  names.forEach((n) => {
+    const v = D.hourly[n], h = v.indexOf(Math.max(...v)), [x, y] = pt(h + 0.5, v[h]);
+    svg("circle", { cx: x, cy: y, r: 4.5, fill: S.color[n], stroke: "var(--surface)", "stroke-width": 2 }, layer);
+  });
+  // callouts from Claude, e.g. "Morning run" at 06:00
+  (D.callouts || []).forEach((c) => {
+    const h = +c.hour; if (!(h >= 0 && h < 24)) return;
+    const vmax = Math.max(...names.map((n) => D.hourly[n][h]));
+    const [x, y] = pt(h + 0.5, vmax), a = ang(h + 0.5), lr = R + 38;
+    const lx = cx + lr * Math.cos(a), ly = cy + lr * Math.sin(a);
+    svg("line", { x1: x, y1: y, x2: lx, y2: ly, stroke: "var(--ink-2)", "stroke-width": 1, "stroke-dasharray": "2 3" }, g);
+    const t = svg("text", { x: lx + (Math.cos(a) >= 0 ? 4 : -4), y: ly + 4, "text-anchor": Math.cos(a) >= 0 ? "start" : "end", fill: "var(--ink)", "font-size": 12.5, "font-weight": 600 }, g);
+    t.textContent = c.text;
+  });
+  // hover wedges
+  for (let h = 0; h < 24; h++) {
+    const a0 = ang(h), a1 = ang(h + 1), rr = R + 10;
+    const d = `M${cx + r0 * Math.cos(a0)},${cy + r0 * Math.sin(a0)}L${cx + rr * Math.cos(a0)},${cy + rr * Math.sin(a0)}A${rr},${rr} 0 0 1 ${cx + rr * Math.cos(a1)},${cy + rr * Math.sin(a1)}L${cx + r0 * Math.cos(a1)},${cy + r0 * Math.sin(a1)}A${r0},${r0} 0 0 0 ${cx + r0 * Math.cos(a0)},${cy + r0 * Math.sin(a0)}Z`;
+    const w = svg("path", { d, class: "hit" }, g);
+    bindTip(w, () => `<b>${String(h).padStart(2, "0")}:00 to ${String((h + 1) % 24).padStart(2, "0")}:00</b><br>` +
+      names.map((n) => `${sw(S.color[n])}${esc(n)}: ${fmtInt(D.hourly[n][h])} steps`).join("<br>"));
+  }
+  const center = svg("text", { x: cx, y: cy - 2, "text-anchor": "middle", fill: "var(--ink-2)", "font-size": 12 }, g);
+  center.textContent = "steps";
+  svg("text", { x: cx, y: cy + 13, "text-anchor": "middle", class: "ax" }, g).textContent = "per hour";
+
+  // notes
+  const notes = $("#clockNotes"), sig = D.signals;
+  names.forEach((n) => {
+    const v = D.hourly[n], total = v.reduce((a, b) => a + b, 0);
+    notes.appendChild(html("div", { class: "stat" },
+      `<span class="v num" style="color:${S.color[n]}">${String(sig.peak_hour[n]).padStart(2, "0")}:00</span>
+       <span class="k"><b>${esc(n)}</b> peak hour</span>
+       <span class="s">${fmtInt(total)} steps on an average day · ${sig.evening_share_pct[n]}% between 18:00 and 23:00</span>`));
+  });
+  const em = names.map((n) => [n, sig.early_morning_share_pct[n]]).sort((a, b) => b[1] - a[1]);
+  if (em.length === 2 && em[0][1] > 2 * Math.max(em[1][1], 0.5)) {
+    notes.appendChild(html("div", { class: "stat" },
+      `<span class="v num" style="color:${S.color[em[0][0]]}">${em[0][1]}%</span>
+       <span class="k">of ${esc(em[0][0])} steps happen between 03:00 and 07:00</span>
+       <span class="s">${esc(em[1][0])}: ${em[1][1]}%</span>`));
+  }
+  notes.appendChild(html("div", { class: "legend" }, names.map((n) => `<span><span class="dot" style="background:${S.color[n]}"></span>${esc(n)}</span>`).join("")));
+
+  const rows = [...Array(24).keys()].map((h) => `<tr><td>${String(h).padStart(2, "0")}:00</td>${names.map((n) => `<td>${fmtInt(D.hourly[n][h])}</td>`).join("")}</tr>`).join("");
+  $("#clockTable").innerHTML = `<table><tr><th>Hour</th>${names.map((n) => `<th>${esc(n)}</th>`).join("")}</tr>${rows}</table>`;
+}
+
+/* ---------- scorecard ---------- */
+function scorecard(S) {
+  const t = $("#score");
+  t.innerHTML = `<thead><tr><th>Metric</th><th>${esc(S.A)}</th><th>${esc(S.B)}</th><th>Change</th><th class="bar"></th></tr></thead>`;
+  const tb = html("tbody");
+  D.compare.metrics.forEach((m) => {
+    const a = m[S.A].mean, b = m[S.B].mean, st = statusOf(m);
+    const tr = html("tr", {},
+      `<td>${esc(m.label)}<span class="unit">${esc(m.unit)}</span></td>
+       <td class="v">${fmt(m.metric, a)}</td><td class="v">${fmt(m.metric, b)}</td>
+       <td class="v">${deltaText(m)} ${st ? `<span class="status ${st.cls}">${st.icon} ${st.text}</span>` : ""}</td>
+       <td class="bar"></td>`);
+    // dumbbell: both values on one scale
+    const s = svg("svg", { viewBox: "0 0 180 24" });
+    if (a != null && b != null) {
+      const clockish = m.metric === "bedtime_h" || m.metric === "wake_h";
+      const lo = clockish ? Math.min(a, b) - 1 : 0, hi = clockish ? Math.max(a, b) + 1 : Math.max(a, b) * 1.15;
+      const x = (v) => 8 + ((v - lo) / (hi - lo)) * 164;
+      svg("line", { x1: 8, y1: 12, x2: 172, y2: 12, stroke: "var(--grid)", "stroke-width": 2, "stroke-linecap": "round" }, s);
+      svg("line", { x1: x(a), y1: 12, x2: x(b), y2: 12, stroke: "var(--axis)", "stroke-width": 2 }, s);
+      svg("circle", { cx: x(a), cy: 12, r: 5, fill: S.color[S.A], stroke: "var(--surface)", "stroke-width": 2 }, s);
+      svg("circle", { cx: x(b), cy: 12, r: 5, fill: S.color[S.B], stroke: "var(--surface)", "stroke-width": 2 }, s);
+    }
+    tr.lastElementChild.appendChild(s);
+    bindTip(tr, () => `<b>${esc(m.label)}</b><br>${sw(S.color[S.A])}${esc(S.A)}: ${fmt(m.metric, a)} (median ${fmt(m.metric, m[S.A].median)}, ${m[S.A].n} days)<br>${sw(S.color[S.B])}${esc(S.B)}: ${fmt(m.metric, b)} (median ${fmt(m.metric, m[S.B].median)}, ${m[S.B].n} days)<br>Effect size d = ${m.effect_size_d ?? "–"}`);
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+}
+
+/* ---------- monthly small multiples ---------- */
+function multiples(S) {
+  const keys = ["steps", "active_min", "sleep_h", "sleep_score", "sleep_segments", "deep_min", "sleeping_hrv", "sleeping_hr"];
+  const meta = Object.fromEntries(D.compare.metrics.map((m) => [m.metric, m]));
+  const rows = D.monthly;
+  const curMonth = D.generated_at.slice(0, 7);
+  const drift = (D.signals.last_month_vs_3m || {}).metrics || {};
+  const W = 300, H = 140, pl = 34, pr = 10, pt = 10, pb = 22;
+  const wrap = $("#multiples");
+  keys.forEach((k) => {
+    if (!meta[k]) return;
+    const vals = rows.map((r) => r[k]);
+    const present = vals.filter((v) => v != null);
+    if (!present.length) return;
+    const ticks = niceTicks(Math.min(...present), Math.max(...present), 3);
+    const lo = ticks[0], hi = ticks[ticks.length - 1];
+    const bw = (W - pl - pr) / rows.length;
+    const X = (i) => pl + bw * (i + 0.5), Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+    const last = [...rows].reverse().find((r) => r[k] != null);
+    const d = drift[k];
+    const box = html("div", { class: "mini" },
+      `<div class="t"><h3>${esc(meta[k].label)}</h3><span class="now">${fmt(k, last[k])}</span></div>
+       <div class="drift">${d && d.pct != null ? `${monthLabel(D.signals.last_month_vs_3m.month)}: ${d.pct > 0 ? "+" : ""}${d.pct}% vs prior 3 months` : esc(meta[k].unit)}</div>`);
+    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${meta[k].label} per month` });
+    rows.forEach((r, i) => { if (r.period) svg("rect", { x: pl + bw * i, y: pt, width: bw, height: H - pt - pb, fill: S.color[r.period] || "var(--other)", "fill-opacity": 0.09 }, s); });
+    ticks.forEach((t) => {
+      svg("line", { x1: pl, x2: W - pr, y1: Y(t), y2: Y(t), stroke: "var(--grid)", "stroke-width": 1 }, s);
+      svg("text", { x: pl - 6, y: Y(t) + 3.5, "text-anchor": "end", class: "ax" }, s).textContent = k === "sleep_h" ? t + "h" : tickFmt(t);
+    });
+    rows.forEach((r, i) => {
+      const [y, m] = r.month.split("-");
+      if (i === 0 || m === "01") svg("text", { x: X(i), y: H - 6, "text-anchor": i === 0 ? "start" : "middle", class: "ax" }, s).textContent = m === "01" ? y : monthLabel(r.month);
+    });
+    // solid line for full months, dashed into the current partial month
+    const pts = rows.map((r, i) => (r[k] == null ? null : [X(i), Y(r[k])]));
+    let dSolid = "", pen = false;
+    pts.forEach((p, i) => {
+      if (!p || rows[i].month === curMonth) { pen = false; return; }
+      dSolid += (pen ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); pen = true;
+    });
+    svg("path", { d: dSolid, fill: "none", stroke: "var(--ink)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, s);
+    const li = rows.length - 1;
+    if (rows[li].month === curMonth && pts[li] && pts[li - 1]) {
+      svg("path", { d: `M${pts[li - 1][0]},${pts[li - 1][1]}L${pts[li][0]},${pts[li][1]}`, fill: "none", stroke: "var(--ink)", "stroke-width": 2, "stroke-dasharray": "3 4" }, s);
+    }
+    const lastIdx = rows.lastIndexOf(last);
+    svg("circle", { cx: X(lastIdx), cy: Y(last[k]), r: 4, fill: "var(--ink)", stroke: "var(--surface)", "stroke-width": 2 }, s);
+    rows.forEach((r, i) => {
+      const hit = svg("rect", { x: pl + bw * i, y: pt, width: bw, height: H - pt - pb, class: "hit" }, s);
+      bindTip(hit, () => `<b>${monthLabel(r.month, true)}${r.month === curMonth ? " (so far)" : ""}</b><br>${esc(meta[k].label)}: ${fmt(k, r[k])}` +
+        (r.mom_pct && r.mom_pct[k] != null ? `<br>vs previous month: ${r.mom_pct[k] > 0 ? "+" : ""}${r.mom_pct[k]}%` : "") +
+        `<br>${r.period ? sw(S.color[r.period] || "var(--other)") + esc(r.period) : "No period set"} · ${r.days} days${r.travel_days ? `, ${r.travel_days} away` : ""}`);
+    });
+    box.appendChild(s);
+    wrap.appendChild(box);
+  });
+  $("#monthLegend").innerHTML = S.periods.map((p) => `<span><span class="dot" style="background:${S.color[p.name]};opacity:.5"></span>${esc(p.name)} months</span>`).join("") + `<span><svg width="26" height="8" viewBox="0 0 26 8" style="width:26px"><path d="M1 4H25" stroke="var(--ink)" stroke-width="2" stroke-dasharray="3 4"/></svg>month so far</span>`;
+}
+
+/* ---------- calendar ---------- */
+function calendar(S) {
+  const C = D.calendar, n = C.day.length;
+  const cell = 12, gap = 2, step = cell + gap, top = 18, left = 36;
+  const first = new Date(C.day[0] + "T00:00:00Z");
+  const offset = (first.getUTCDay() + 6) % 7;
+  const weeks = Math.ceil((n + offset) / 7);
+  const stripY = top + 7 * step + 6;
+  const W = left + weeks * step + 4, H = stripY + 10;
+  const g = $("#cal");
+  g.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  g.style.width = W + "px"; g.style.minWidth = W + "px";
+  const bins = [2500, 5000, 7500, 10000, 12500];
+  const heat = (v) => (v == null ? "var(--heat0)" : `var(--heat${Math.min(5, 1 + bins.filter((b) => v >= b).length)})`);
+  ["Mon", "Wed", "Fri"].forEach((d, i) => svg("text", { x: left - 6, y: top + (i * 2) * step + cell - 2, "text-anchor": "end", class: "ax" }, g).textContent = d);
+
+  // strip under each week: the period it belongs to, or "Away" when most of the week was a trip
+  const weekCat = Array.from({ length: weeks }, () => ({}));
+  const catOf = (i) => (!C.home[i] ? ["Away", "var(--p3)"] : C.period[i] ? [C.period[i], S.color[C.period[i]] || "var(--other)"] : ["Outside the compared periods", "var(--other)"]);
+  for (let i = 0; i < n; i++) {
+    const idx = i + offset, w = Math.floor(idx / 7), dow = idx % 7;
+    const x = left + w * step, y = top + dow * step;
+    const v = C.steps[i];
+    const rect = svg("rect", { x, y, width: cell, height: cell, rx: 2.5, fill: heat(v) }, g);
+    const isAway = !C.home[i];
+    const cat = catOf(i);
+    weekCat[w][cat[0]] = (weekCat[w][cat[0]] || 0) + 1;
+    if (isAway) svg("circle", { cx: x + cell / 2, cy: y + cell / 2, r: 1.8, fill: "var(--ink)", "fill-opacity": 0.75 }, g);
+    const dt = new Date(C.day[i] + "T00:00:00Z");
+    if (dt.getUTCDate() === 1 || (i === 0 && dt.getUTCDate() < 15)) svg("text", { x, y: top - 6, class: "ax" }, g).textContent = MONTHS[dt.getUTCMonth()] + (dt.getUTCMonth() === 0 || i === 0 ? " " + dt.getUTCFullYear() : "");
+    bindTip(rect, () => `<b>${dayLabel(C.day[i])}</b><br>${fmtInt(v)} steps` +
+      (C.sleep_h[i] != null ? `<br>Slept ${hm(C.sleep_h[i])}${C.sleep_score[i] != null ? `, score ${Math.round(C.sleep_score[i])}` : ""}` : "") +
+      (C.sleeping_hrv[i] != null ? `<br>Sleeping HRV ${Math.round(C.sleeping_hrv[i])} ms` : "") +
+      `<br>${sw(cat[1])}${esc(cat[0])}${C.tz_offset_min[i] != null ? " · " + offLabel(C.tz_offset_min[i]) : ""}` +
+      (isAway ? "<br><i>Travel day, excluded from comparisons</i>" : ""));
+  }
+  const cats = {};
+  weekCat.forEach((wc, w) => {
+    const best = Object.entries(wc).sort((a, b) => b[1] - a[1])[0];
+    if (!best) return;
+    const name = best[0];
+    const color = name === "Away" ? "var(--p3)" : S.color[name] || "var(--other)";
+    cats[name] = color;
+    svg("rect", { x: left + w * step, y: stripY, width: step, height: 6, fill: color }, g);
+  });
+  $("#calLegend").innerHTML =
+    `<span>Fewer</span>` + [0, 1, 2, 3, 4, 5].map((i) => `<span style="width:12px;height:12px;border-radius:3px;background:var(--heat${i})"></span>`).join("") + `<span>More steps</span>` +
+    `<span style="margin-left:10px"><svg width="12" height="12" viewBox="0 0 12 12" style="width:12px"><rect width="12" height="12" rx="2.5" fill="var(--heat2)"/><circle cx="6" cy="6" r="1.8" fill="var(--ink)" fill-opacity=".75"/></svg>travel day</span>` +
+    Object.entries(cats).map(([name, c]) => `<span><span style="width:16px;height:6px;background:${c}"></span>${esc(name)}</span>`).join("");
+  const cw = $("#calWrap"); cw.scrollLeft = cw.scrollWidth;
+}
+
+/* ---------- trips ---------- */
+function trips() {
+  const T = D.trips;
+  if (!T || !T.trips.length) { $("#tripsPanel").hidden = true; return; }
+  $("#tripsTitle").textContent = `${T.trips.length} trips, ${T.away_days} days away`;
+  if (D.travel_note) $("#tripsPanel .panel-head p").textContent = D.travel_note;
+  const labels = Object.fromEntries((D.trip_labels || []).map((l) => [l.start, l.label]));
+  const better = { steps: "higher", sleep_h: "higher", sleep_score: "higher", sleeping_hrv: "higher", sleeping_hr: "lower" };
+  const eff = $("#travelEffect");
+  ["steps", "sleep_score", "sleeping_hr", "sleeping_hrv"].forEach((k) => {
+    const e = T.travel_effect[k];
+    if (!e || e.delta_pct == null) return;
+    const good = (e.delta_pct > 0) === (better[k] === "higher");
+    const st = Math.abs(e.delta_pct) < 3 ? { cls: "same", icon: "=", text: "About the same" } : good ? { cls: "good", icon: "▲", text: "Better away" } : { cls: "bad", icon: "▼", text: "Worse away" };
+    eff.appendChild(html("div", { class: "tile" },
+      `<div class="label">${esc(e.label)} when travelling</div>
+       <div class="big num">${e.delta_pct > 0 ? "+" : e.delta_pct < 0 ? "−" : "±"}${Math.abs(e.delta_pct).toFixed(0)}%</div>
+       <span class="status ${st.cls}">${st.icon} ${st.text}</span>
+       <div class="from num">Home ${fmt(k, e.home)} → away ${fmt(k, e.away)}</div>`));
+  });
+  const pct = (a, b) => (a == null || !b ? null : Math.round(((a - b) / b) * 100));
+  const chg = (a, b, k) => {
+    const p = pct(a, b);
+    if (p == null) return "–";
+    const good = (p > 0) === (better[k] === "higher");
+    return `${fmt(k, a)} <span style="color:${Math.abs(p) < 3 ? "var(--muted)" : good ? "var(--good-ink)" : "var(--bad-ink)"}">(${p > 0 ? "+" : ""}${p}%)</span>`;
+  };
+  const range = (t) => { const a = dayLabel(t.start).slice(4), b = dayLabel(t.end).slice(4); return a.slice(-4) === b.slice(-4) ? `${a.slice(0, -5)} to ${b}` : `${a} to ${b}`; };
+  $("#trips").innerHTML = `<thead><tr><th>Trip</th><th>Dates</th><th>Days</th><th>Steps vs before</th><th>Sleep score vs before</th></tr></thead><tbody>` +
+    T.trips.map((t) => `<tr><td><b>${esc(labels[t.start] || "Trip")}</b><span class="unit">UTC${esc(t.utc_offset)}</span></td><td>${range(t)}</td><td class="v">${t.days}</td>
+      <td class="v">${chg(t.during.steps, t.home_before.steps, "steps")}</td><td class="v">${chg(t.during.sleep_score, t.home_before.sleep_score, "sleep_score")}</td></tr>`).join("") +
+    `</tbody>`;
+}
+
+/* ---------- sleep ---------- */
+function sleep(S) {
+  const el = $("#sleep"), T = D.sleep_timing;
+  const lo = 20, hi = 36; // 20:00 to 12:00 next day
+  [S.A, S.B].forEach((n) => {
+    const t = T[n]; if (!t) return;
+    const row = html("div", { class: "sleep-row" });
+    row.appendChild(html("div", { class: "legend" }, `<span><span class="dot" style="background:${S.color[n]}"></span><b style="color:var(--ink)">${esc(n)}</b></span>`));
+    const s = svg("svg", { viewBox: "0 0 400 44" });
+    const X = (h) => 6 + ((h - lo) / (hi - lo)) * 388;
+    svg("rect", { x: 6, y: 8, width: 388, height: 16, rx: 8, fill: "var(--heat0)" }, s);
+    const wake = t.wake < 12 ? t.wake + 24 : t.wake;
+    svg("rect", { x: X(t.bed), y: 8, width: X(wake) - X(t.bed), height: 16, rx: 8, fill: S.color[n] }, s);
+    [20, 24, 28, 32, 36].forEach((h) => svg("text", { x: X(h), y: 40, "text-anchor": h === 20 ? "start" : h === 36 ? "end" : "middle", class: "ax" }, s).textContent = clock(h));
+    svg("text", { x: X(t.bed) + 8, y: 20, fill: "#fff", "font-size": 11, "font-weight": 600 }, s).textContent = t.bedtime;
+    svg("text", { x: X(wake) - 8, y: 20, fill: "#fff", "font-size": 11, "font-weight": 600, "text-anchor": "end" }, s).textContent = t.wake_time;
+    row.appendChild(s);
+    row.appendChild(html("div", { class: "sleep-stats" },
+      `<span>Asleep <b>${hm(t.sleep_h)}</b></span>
+       <span>Split nights <b>${Math.round(t.pct_split_nights)}%</b></span>
+       <span>Sleeps per night <b>${(t.segments ?? 0).toFixed(1)}</b></span>
+       <span>Bedtime spread <b>±${t.bedtime_consistency_min} min</b></span>`));
+    el.appendChild(row);
+  });
+}
+
+/* ---------- weekday ---------- */
+function week(S) {
+  const g = $("#week"), names = [S.A, S.B].filter((n) => D.weekday[n]);
+  const W = 440, H = 230, pl = 40, pr = 6, pt = 12, pb = 26;
+  const max = Math.max(...names.flatMap((n) => D.weekday[n].filter((v) => v != null)));
+  const ticks = niceTicks(0, max, 4), hi = ticks[ticks.length - 1];
+  const Y = (v) => pt + (1 - v / hi) * (H - pt - pb);
+  ticks.forEach((t) => {
+    svg("line", { x1: pl, x2: W - pr, y1: Y(t), y2: Y(t), stroke: t ? "var(--grid)" : "var(--axis)", "stroke-width": 1 }, g);
+    svg("text", { x: pl - 6, y: Y(t) + 3.5, "text-anchor": "end", class: "ax" }, g).textContent = tickFmt(t);
+  });
+  const gw = (W - pl - pr) / 7, bw = Math.min(22, (gw - 14) / names.length);
+  const barPath = (x, y, w, h, r) => { r = Math.min(r, w / 2, h); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; };
+  for (let d = 0; d < 7; d++) {
+    const gx = pl + gw * d + (gw - (bw * names.length + 2 * (names.length - 1))) / 2;
+    names.forEach((n, j) => {
+      const v = D.weekday[n][d]; if (v == null) return;
+      const x = gx + j * (bw + 2), y = Y(v);
+      const bar = svg("path", { d: barPath(x, y, bw, Y(0) - y, 4), fill: S.color[n] }, g);
+      bindTip(bar, `<b>${DOW[d]}</b><br>${sw(S.color[n])}${esc(n)}: ${fmtInt(v)} steps`);
+    });
+    svg("text", { x: pl + gw * (d + 0.5), y: H - 8, "text-anchor": "middle", class: "ax" }, g).textContent = DOW[d];
+  }
+  $("#weekLegend").innerHTML = names.map((n) => `<span><span class="dot" style="background:${S.color[n]}"></span>${esc(n)}</span>`).join("");
+}
+
+/* ---------- actions ---------- */
+function actions() {
+  const el = $("#actions");
+  if (!D.actions || !D.actions.length) {
+    el.appendChild(html("p", { class: "empty" }, "No plan yet. Ask Claude: “Refresh my health dashboard with three actions for the next 30 days.”"));
+    return;
+  }
+  const meta = Object.fromEntries(D.compare.metrics.map((m) => [m.metric, m.label]));
+  D.actions.slice(0, 3).forEach((a) => {
+    el.appendChild(html("div", { class: "action" },
+      `${a.metric ? `<span class="tag">${esc(meta[a.metric] || a.metric)}</span>` : ""}
+       <h3>${esc(a.title)}</h3><p>${esc(a.detail)}</p>
+       ${a.target ? `<div class="target">Target: ${esc(a.target)}</div>` : ""}`));
+  });
+}
+
+if (!D) {
+  $("#app").innerHTML = '<p class="empty">No data embedded. Run <code>uv run shealth-dashboard</code> or ask Claude to render the dashboard.</p>';
+} else {
+  const S = setup();
+  header(S); tiles(S); clockChart(S); scorecard(S); multiples(S); calendar(S); trips(); sleep(S); week(S); actions();
+}
+</script>

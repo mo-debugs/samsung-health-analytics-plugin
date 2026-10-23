@@ -1,0 +1,207 @@
+"""MCP server: lets Claude (or any MCP client, e.g. Codex) analyse your Samsung Health data locally.
+
+Runs over stdio. Your export is parsed into a DuckDB file under ~/.samsung-health and only
+aggregates computed from it are returned to the model; the raw export never leaves your machine.
+"""
+
+from __future__ import annotations
+
+import functools
+from pathlib import Path
+
+import duckdb
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+
+from . import analytics as an
+from . import dashboard
+from .ingest import ingest
+
+mcp = MCPServer(
+    "samsung-health",
+    instructions=(
+        "Personal Samsung Health analytics over a local DuckDB file. "
+        "If `overview` says there is no data, ask the user for their Samsung Health export zip "
+        "(Samsung Health app > Settings > Download personal data) and call `ingest_export`. "
+        "Then: `compare_periods` for any two periods (config or ad hoc date ranges), `monthly_trends` for "
+        "month-over-month change, `trips` for travel detected from timezones, `hourly_profile` / "
+        "`weekday_profile` for when activity happens, `rolling_baseline` for unusual days, and `run_sql` "
+        "for anything else (call `schema` first; the main table is `daily`, one row per local day). "
+        "Bedtime values are hours after midnight of the previous day (24.5 = 00:30). "
+        "This is wellness data, not medical advice: describe patterns, do not diagnose."
+    ),
+)
+
+
+def tool(fn):
+    """Register an MCP tool; expected errors go back to the model as readable messages it can act on."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except (ValueError, TypeError, FileNotFoundError, duckdb.Error) as e:
+            raise ToolError(str(e)) from e
+    return mcp.tool()(wrapper)
+
+
+# ---------------------------------------------------------------- setup
+
+@tool
+def ingest_export(path: str) -> dict:
+    """Load a Samsung Health export (.zip or extracted folder) into the local database, replacing the old one.
+    Takes about 10 seconds. Re-run whenever the user downloads a fresh export."""
+    src = Path(path).expanduser()
+    if not src.is_absolute() and not src.exists():
+        src = an.HOME / src  # e.g. "export.zip" dropped into the data folder
+    if not src.exists():
+        raise FileNotFoundError(f"{path} not found. In the dev container only the repo folder is visible: copy the export into data/ first.")
+    result = ingest(src, an.DB_PATH)
+    t = an.trips()
+    return {**result, "trips_detected": len(t["trips"]), "away_days": t["away_days"],
+            "periods": [p["name"] for p in an.load_periods()],
+            "next": "Ask the user what they want to compare (two periods, e.g. before/after a move or a new job). "
+                    "Without periods.toml the default is the last 90 days vs the 90 days before."}
+
+
+@tool
+def set_periods(periods: list[dict]) -> dict:
+    """Save the periods to compare, e.g. [{"name": "Before", "start": "2025-01-01", "end": "2025-06-30"},
+    {"name": "After", "start": "2025-07-01"}]. `end` empty means today. Optional `tz_offsets` (["+01:00"])
+    overrides automatic travel detection for that period. Pass [] to go back to the 90-day default."""
+    path = an.PERIODS_PATH
+    if not periods:
+        path.unlink(missing_ok=True)
+        return {"periods": [p["name"] for p in an.load_periods()], "file": None}
+    clean = [an._period(**p) for p in periods]  # validates dates and offsets
+    lines = ["# Written by the samsung-health MCP server (set_periods). Edit freely.", ""]
+    for raw, p in zip(periods, clean):
+        # keep an empty end as "until today" instead of freezing today's date
+        end = p["end"] if raw.get("end") else ""
+        lines += ["[[period]]", f'name = "{p["name"]}"', f'start = "{p["start"]}"', f'end = "{end}"']
+        if p["tz_offsets"]:
+            lines.append("tz_offsets = [" + ", ".join(f'"{o}"' for o in p["tz_offsets"]) + "]")
+        lines.append("")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines))
+    return {"periods": [p["name"] for p in an.load_periods()], "file": str(path)}
+
+
+# ---------------------------------------------------------------- analysis
+
+@tool
+def overview() -> dict:
+    """Date range, data coverage per metric, available metrics and the periods being compared."""
+    if not an.DB_PATH.exists():
+        return {"status": "no data yet", "next": "Ask the user for their Samsung Health export zip and call ingest_export."}
+    return an.overview()
+
+
+@tool
+def monthly_trends(metrics: list[str] | None = None, start: str | None = None, end: str | None = None, home_only: bool = False) -> list[dict]:
+    """Monthly averages per metric with month-over-month % change (mom_pct). Dates are YYYY-MM-DD.
+    home_only=True drops travel days. Metrics default to the core set; see overview() for all keys."""
+    return an.monthly_trends(metrics, start, end, home_only)
+
+
+@tool
+def compare_periods(period_a: str | None = None, period_b: str | None = None, metrics: list[str] | None = None,
+                    home_only: bool = True, a_range: str | None = None, b_range: str | None = None) -> dict:
+    """Compare two periods. Either names from set_periods (defaults: the first two), or ad hoc ranges
+    a_range/b_range like "2025-03-01..2025-03-31" (period_a/period_b then become their labels).
+    Returns mean/median/n per period, delta %, Cohen's d and a plain verdict per metric. Travel days excluded by default."""
+    return an.compare_periods(period_a, period_b, metrics, home_only, a_range, b_range)
+
+
+@tool
+def trips(min_days: int = 2) -> dict:
+    """Trips detected from the phone's timezone (no location data needed), each compared with the 30 home
+    days before it, plus the overall travel effect on steps, sleep and heart rate."""
+    return an.trips(min_days)
+
+
+@tool
+def hourly_profile(period: str | None = None, home_only: bool = True) -> dict:
+    """Average steps for each hour of the day (0-23), per period. Shows when you move."""
+    return an.hourly_profile(period, home_only)
+
+
+@tool
+def weekday_profile(metric: str = "steps", home_only: bool = True) -> dict:
+    """Average of a metric per weekday (Mon..Sun), per period. Useful for weekend effects (Sat/Sun vs Fri/Sat)."""
+    return an.weekday_profile(metric, home_only)
+
+
+@tool
+def sleep_timing(home_only: bool = True) -> dict:
+    """Bedtime, wake time, sleep hours, split nights and bedtime consistency (std dev in minutes) per period."""
+    return an.sleep_timing(home_only)
+
+
+@tool
+def rolling_baseline(metric: str = "steps", window_days: int = 28) -> list[dict]:
+    """Each day's value against your own trailing baseline, with a z-score. |z| > 2 is unusual for you."""
+    return an.rolling_baseline(metric, window_days)
+
+
+@tool
+def detect_locations(min_days: int = 3) -> list[dict]:
+    """Timeline of contiguous UTC-offset runs: homes and trips. Use it to suggest periods (e.g. a move)."""
+    return an.detect_locations(min_days)
+
+
+@tool
+def workouts(start: str | None = None, end: str | None = None) -> list[dict]:
+    """Recorded exercise sessions grouped by month, period and type."""
+    return an.workouts(start, end)
+
+
+@tool
+def schema() -> dict:
+    """Tables and columns available to run_sql."""
+    return an.schema()
+
+
+@tool
+def run_sql(query: str, limit: int = 200) -> list[dict]:
+    """Run a read-only DuckDB query. Main table: `daily`. Others: hourly_steps, exercise, sleep_sessions, weight, day_tz, day_home."""
+    return an.run_sql(query, limit)
+
+
+# ---------------------------------------------------------------- dashboard
+
+@tool
+def dashboard_payload() -> dict:
+    """Everything the dashboard renders, including precomputed `signals` and `trips`. Read this before writing the story."""
+    return dashboard.build_payload()
+
+
+@tool
+def render_dashboard(actions: list[dict], headline: str | None = None, subtitle: str | None = None,
+                     callouts: list[dict] | None = None, travel_note: str | None = None,
+                     trip_labels: list[dict] | None = None, return_html: bool = False) -> dict:
+    """Render the single-file dashboard with the story you wrote from the payload.
+    actions: 3 items of {title, detail, metric, target}, each grounded in a payload number.
+    headline: one sentence, the most important finding. subtitle: one line of context.
+    callouts: labels on the 24h clock, e.g. [{"hour": 6, "text": "Morning run"}], only for causes the user confirmed.
+    travel_note: one or two sentences about the user's travel, from `trips`.
+    trip_labels: [{"start": "2025-08-02", "label": "Lisbon"}] keyed by trip start date; only labels the user
+    confirmed or that the timezone makes unambiguous.
+    Returns the file path; set return_html=True when the client cannot read local files (e.g. Claude Desktop)."""
+    story = {"actions": actions, "headline": headline, "subtitle": subtitle, "callouts": callouts,
+             "travel_note": travel_note, "trip_labels": trip_labels}
+    path = dashboard.render(dashboard.build_payload(story)).resolve()
+    out = {"path": str(path)}
+    if path.is_relative_to(Path.cwd()):
+        # in the dev container this is the same path on the host, relative to the repo
+        out["repo_relative_path"] = str(path.relative_to(Path.cwd()))
+    if return_html:
+        out["html"] = path.read_text()
+    return out
+
+
+def main() -> None:
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()

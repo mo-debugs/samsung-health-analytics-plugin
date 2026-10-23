@@ -1,0 +1,22 @@
+# Samsung Health Analytics MCP
+
+A local MCP server that turns a Samsung Health export into trends, period comparisons, trip detection and a dashboard artifact. The server runs inside this repo's dev container; `.mcp.json` reaches it with `docker exec` (see `scripts/mcp-docker.sh`).
+
+## When a user opens this repo, follow this flow
+
+1. **Start the server.** Check `docker info` works. Then run `npx -y @devcontainers/cli up --workspace-folder .` (first build takes a few minutes). When it finishes, ask the user to run `/mcp` and reconnect `samsung-health`, because the server could not start before the container existed.
+2. **Get the data.** Ask where their Samsung Health export is (zip or folder). If they have none, the `health-setup` skill explains how to download it. Copy it into `data/` with `cp`, then call `ingest_export` with the file or folder name only (for example `export.zip`). The container sees only this repo, so a host path will not work.
+3. **Choose what to compare** (see the `health-setup` skill). The default is the last 90 days vs the 90 days before.
+4. **Build the report before answering questions.** Run the `health-dashboard` skill, then publish `data/dashboard.html` (the `repo_relative_path` from `render_dashboard`) as an artifact. Reuse the same file path on later refreshes so the link stays the same.
+5. **Answer questions** with the MCP tools. Every number comes from a tool result.
+
+## Rules
+
+- `data/` holds personal health data. Never commit it, never paste raw CSV rows into the conversation, never read the export files directly: use the MCP tools.
+- Wellness patterns only. Do not diagnose.
+
+## Development
+
+- `uv run pytest` runs the pipeline test on a synthetic export.
+- `src/shealth/ingest.py`: export to DuckDB. `analytics.py`: queries. `server.py`: MCP tools. `dashboard.py` + `templates/dashboard.html`: the report.
+- The plugin manifest is `.claude-plugin/plugin.json`; skills live in `skills/` (`.claude/skills` links there).

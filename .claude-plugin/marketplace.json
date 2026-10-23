@@ -1,0 +1,11 @@
+{
+  "name": "samsung-health-analytics-mcp",
+  "owner": { "name": "mo-debugs" },
+  "plugins": [
+    {
+      "name": "samsung-health-analytics",
+      "source": "./",
+      "description": "Samsung Health export to trends, period comparisons, trip detection and a dashboard, via a local MCP server."
+    }
+  ]
+}

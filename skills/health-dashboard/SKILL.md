@@ -1,0 +1,33 @@
+---
+name: health-dashboard
+description: Build or refresh the Samsung Health dashboard (two periods side by side, month-by-month trends, 24h movement clock, detected trips, next-30-days plan) as a Claude artifact. Use when the user asks for their health dashboard, a monthly health review, or to refresh the dashboard after a new export.
+---
+
+# Health dashboard
+
+The page design is fixed in `src/shealth/templates/dashboard.html`. Your job is the story: a headline, three actions and a few labels, all grounded in the user's numbers. Never redesign the page.
+
+## Steps
+
+1. Call `overview`. If there is no data, follow the `health-setup` skill first.
+2. Call `dashboard_payload`. Read `compare.metrics`, `signals`, `sleep_timing` and `trips`.
+3. Before writing, ask the user about anything you cannot know from data, in one short message. Typical questions:
+   - A spike at an unusual hour in `hourly` (for example 04:00 or 22:00): what is it?
+   - Trips in `trips.trips`: where were they? You only know the UTC offset.
+   - Are the compared periods right? If not, call `set_periods`.
+4. Write the story:
+   - `headline`: one sentence in the user's voice, the single most important finding with its number. At most 16 words.
+   - `subtitle`: one sentence of context (the two periods, home days only).
+   - `actions`: exactly 3 items of `{title, detail, metric, target}`. Each one cites a number from the payload, says what to change in the next 30 days, and sets a measurable target the next refresh can check. `metric` is a key from `compare.metrics`.
+   - `callouts`: labels on the 24h clock, like `[{"hour": 6, "text": "Morning run"}]`. Only for causes the user confirmed.
+   - `travel_note`: one or two sentences about their travel from `trips` (count, days away, travel effect).
+   - `trip_labels`: `[{"start": "<trip start date>", "label": "<place>"}]`, only for places the user confirmed. Unlabelled trips show their UTC offset.
+5. Call `render_dashboard` with the story. In Claude Code, publish the returned path with the Artifact tool; on later refreshes publish the same path again so the link stays the same. Where local files are not readable, pass `return_html=true` and create an HTML artifact from the returned `html`.
+6. Reply with the link and the 3 biggest changes since last month (`signals.last_month_vs_3m`).
+
+## Rules
+
+- Every number you write comes from a tool result. If you need one that is not in the payload, use `run_sql`.
+- Compare home days. Travel days are excluded on purpose.
+- Wellness data, not medical advice: describe patterns and suggest habits; never diagnose or name conditions.
+- Effect sizes below 0.2 mean "no real difference". Do not build an action on them.

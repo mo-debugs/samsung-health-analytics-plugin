@@ -1,0 +1,20 @@
+# Periods to compare. Optional: without this file the default is the last 90 days vs the 90 days before.
+# Easiest: ask Claude "compare <period> with <period>" and it saves this file for you (set_periods tool).
+# Manual: copy to ~/.samsung-health/periods.toml and edit.
+#
+# Any two stretches of your life work: before/after a move, a new job, a training block, a holiday season.
+# Leave `end` empty for "until today".
+#
+# Travel days are detected automatically from your phone's timezone and excluded from comparisons.
+# tz_offsets is an optional override: the UTC offsets that count as home during that period.
+
+[[period]]
+name = "Old job"
+start = "2025-01-01"
+end = "2025-06-30"
+
+[[period]]
+name = "New job"
+start = "2025-07-01"
+end = ""
+# tz_offsets = ["+01:00", "+02:00"]

@@ -1,0 +1,14 @@
+# your health data never leaves your machine through git
+data/
+out/
+*.zip
+*.duckdb
+*.duckdb.wal
+story.json
+
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+.claude/settings.local.json
