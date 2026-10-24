@@ -1,5 +1,9 @@
 # Samsung Health Analytics MCP
 
+<p align="center">
+  <img src="docs/banner.png" alt="Pixel art of a person at a retro computer, with health data flowing from their smartwatch into a dashboard of charts" width="480">
+</p>
+
 Ask Claude about your Samsung Health data. Get the trends the Samsung Health app does not show you.
 
 The Samsung Health app shows you today and this week. Your export holds months of data, but nothing in the app answers questions like these:
