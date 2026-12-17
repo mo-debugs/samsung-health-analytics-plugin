@@ -89,3 +89,32 @@ def test_pipeline(export, monkeypatch, tmp_path):
     payload = json.loads(html.split("const D = ", 1)[1].split(";\nconst NS", 1)[0])
     assert payload["headline"] == "test"
     assert "unknown_key" not in payload
+
+
+def test_refresh_from_inbox(export, monkeypatch, tmp_path):
+    from shealth import pipeline
+
+    src, _, periods = export
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(an, "HOME", home)
+    monkeypatch.setattr(an, "DB_PATH", home / "health.duckdb")
+    monkeypatch.setattr(an, "PERIODS_PATH", periods)
+
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    (inbox / "half-synced.zip.tmp").write_text("partial")
+    with pytest.raises(FileNotFoundError):
+        pipeline.refresh(inbox)
+
+    src.rename(inbox / "samsunghealth_me_20250401")
+    pipeline.save_story({"headline": "old month", "actions": [{"title": "Walk more"}]}, home)
+    out = tmp_path / "d.html"
+    first = pipeline.refresh(inbox, out=out)
+    assert first["status"] == "refreshed" and first["days"] != "0"
+    payload = json.loads(out.read_text().split("const D = ", 1)[1].split(";\nconst NS", 1)[0])
+    assert payload["actions"] == [{"title": "Walk more"}]  # plan carried over
+    assert "headline" not in payload  # month-specific text is not
+
+    assert pipeline.refresh(inbox, out=out)["status"] == "unchanged"
+    assert pipeline.refresh(inbox, force=True, out=out)["status"] == "refreshed"

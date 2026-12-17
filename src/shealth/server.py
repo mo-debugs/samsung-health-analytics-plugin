@@ -16,6 +16,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from . import analytics as an
 from . import dashboard
 from .ingest import ingest
+from .pipeline import save_story
 
 mcp = MCPServer(
     "samsung-health",
@@ -189,6 +190,7 @@ def render_dashboard(actions: list[dict], headline: str | None = None, subtitle:
     Returns the file path; set return_html=True when the client cannot read local files (e.g. Claude Desktop)."""
     story = {"actions": actions, "headline": headline, "subtitle": subtitle, "callouts": callouts,
              "travel_note": travel_note, "trip_labels": trip_labels}
+    save_story(story)  # an unattended `shealth-refresh` keeps the plan on the page
     path = dashboard.render(dashboard.build_payload(story)).resolve()
     out = {"path": str(path)}
     if path.is_relative_to(Path.cwd()):

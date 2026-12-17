@@ -12,6 +12,9 @@ Samsung Health app > profile > Settings (gear) > Download personal data > Downlo
 
 ## Load it
 
+If exports sync into `data/inbox/` (see README, Automatic refresh), `scripts/refresh.sh` loads the newest one and re-renders the dashboard without you. Otherwise:
+
+
 Call `ingest_export` with the path to the zip or the extracted folder (`~` is fine). It replaces the previous database, so a fresh export always gives the full history. The raw export stays local; only aggregates reach the conversation.
 
 Report back in two or three lines: date range, days of data, and how many trips were detected.

@@ -65,7 +65,7 @@ You need [Docker](https://www.docker.com/) and [Claude Code](https://claude.com/
    - "Show my unusual days for resting heart rate."
    - "How did my last trip affect my sleep?"
 
-Refresh monthly: download a new export and say "Here is my new export, refresh my dashboard."
+Refresh monthly: download a new export and say "Here is my new export, refresh my dashboard." To skip the copying, see [Automatic refresh](#automatic-refresh).
 
 ### Without Docker
 
@@ -74,6 +74,22 @@ Install it as a Claude Code plugin instead (needs [uv](https://docs.astral.sh/uv
 ```
 /plugin install samsung-health-analytics --marketplace mo-debugs/samsung-health-analytics-mcp
 ```
+
+## Automatic refresh
+
+Samsung Health has no cloud API, so the export still starts on the phone. Everything after that can run on its own:
+
+1. **Get exports to your computer without copying.** Sync the phone's `Download/Samsung Health` folder into `data/inbox/` in this repo with [Syncthing](https://syncthing.net/), or with Google Drive / Dropbox auto-upload plus their desktop sync. Anything that drops a zip or export folder into `data/inbox/` works.
+2. **Refresh in one command.**
+   ```sh
+   scripts/refresh.sh            # newest export in data/inbox -> database -> data/dashboard.html
+   scripts/refresh.sh --watch    # keep running; refresh whenever a new export finishes syncing
+   ```
+   Without Docker: `uv run shealth-refresh [--watch]` (the inbox is `~/.samsung-health/inbox`, or set `SHEALTH_INBOX`).
+
+An export that was already loaded is skipped, and a file still being synced is left alone until its size stops changing. The three actions Claude last wrote stay on the page; the headline is dropped because it described the previous month. Ask Claude to "refresh my health dashboard" to rewrite the story.
+
+`--then "<command>"` runs a command after each refresh, with `$SHEALTH_DASHBOARD` set to the HTML path, for example `--then 'claude -p "Refresh my health dashboard and publish it"'`.
 
 ## MCP tools
 
