@@ -16,7 +16,8 @@
   "remoteEnv": {
     "PATH": "${containerEnv:PATH}:/home/vscode/.local/bin"
   },
-  "postCreateCommand": "pip install --user --quiet uv && /home/vscode/.local/bin/uv sync --quiet",
+  // the video extra + Chromium render the monthly highlights MP4
+  "postCreateCommand": "pip install --user --quiet uv && /home/vscode/.local/bin/uv sync --quiet --extra video && /home/vscode/.local/bin/uv run playwright install --with-deps chromium",
   "mounts": [
     "source=samsung-health-claude-config,target=/home/vscode/.claude,type=volume"
   ],

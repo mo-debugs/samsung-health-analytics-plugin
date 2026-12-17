@@ -22,6 +22,7 @@ This repo loads your export into a local DuckDB database and gives Claude an MCP
 - **Trips detected automatically** from the timezone your phone reported. No location data needed. Each trip is compared with the 30 home days before it, and travel days are left out of the comparisons.
 - **A 24-hour movement clock** showing when in the day you walk.
 - **A dashboard artifact** with three actions for the next 30 days, written by Claude from your numbers.
+- **A 1-minute monthly highlights video**: this month against last month, as an animated artifact and a vertical MP4 you can share.
 
 ## How it works
 
@@ -92,6 +93,22 @@ Install it as a Claude Code plugin instead (needs [uv](https://docs.astral.sh/uv
 | `workouts` | Exercise sessions by month and type |
 | `schema`, `run_sql` | Read-only SQL for anything else |
 | `dashboard_payload`, `render_dashboard` | Data for the report, and the rendered HTML |
+| `video_payload`, `render_video` | Data for the monthly highlights video, and the rendered page + MP4 |
+
+## Monthly highlights video
+
+Say **"Make my monthly video."** Claude compares the latest complete month with the month before and writes a short caption for each scene. You get:
+
+- `data/highlights.html`: the video as a page that plays in the browser, published as an artifact.
+- `data/highlights.mp4`: 60 seconds, 1080x1920, H.264, ready for your phone.
+
+The design is one HTML file (`src/shealth/templates/highlights.html`) whose `seek(t)` function draws any moment of the video. The MP4 is made by stepping a headless Chromium through every frame and piping the screenshots to ffmpeg, all on your machine; it takes about a minute and a half. The dev container installs both. Outside it:
+
+```sh
+uv sync --extra video
+uv run playwright install chromium
+uv run shealth-video --story story.json          # or --no-mp4 for the page only; --month 2026-11
+```
 
 ## Notes and limits
 
@@ -108,6 +125,7 @@ uv sync
 uv run pytest                                     # pipeline test on a synthetic export
 uv run shealth-ingest path/to/export.zip          # CLI ingest
 uv run shealth-dashboard --story story.json       # render the dashboard without Claude
+uv run shealth-video --story story.json           # render the monthly video without Claude
 ```
 
 ## Credits

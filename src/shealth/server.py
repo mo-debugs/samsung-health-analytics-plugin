@@ -14,7 +14,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from . import analytics as an
-from . import dashboard
+from . import dashboard, video
 from .ingest import ingest
 
 mcp = MCPServer(
@@ -196,6 +196,43 @@ def render_dashboard(actions: list[dict], headline: str | None = None, subtitle:
         out["repo_relative_path"] = str(path.relative_to(Path.cwd()))
     if return_html:
         out["html"] = path.read_text()
+    return out
+
+
+# ---------------------------------------------------------------- monthly video
+
+@tool
+def video_payload(month: str | None = None) -> dict:
+    """Everything the monthly highlights video shows: one month (YYYY-MM, default the latest complete month)
+    against the month before, home days only. Read this before writing the video story."""
+    return video.build_payload(month)
+
+
+@tool
+def render_video(actions: list[dict], headline: str | None = None, subtitle: str | None = None,
+                 captions: dict | None = None, trip_labels: list[dict] | None = None,
+                 month: str | None = None, mp4: bool = True, return_html: bool = False) -> dict:
+    """Render the ~1 minute monthly highlights: an animated HTML page and, with mp4=True, an MP4 (1080x1920).
+    headline: at most 12 words, the month's biggest story with its number. subtitle: one short line.
+    captions: one sentence (at most 14 words) per scene, keyed by scene: steps, sleep, heart, clock, changes,
+    moments, actions; each grounded in a number from video_payload.
+    actions: 3 items of {title, target}; title at most 8 words, target measurable by next month.
+    trip_labels: [{"start": "<trip start>", "label": "<place>"}], only places the user confirmed.
+    The MP4 takes one to three minutes. Returns the paths; publish the HTML as an artifact."""
+    story = {"actions": actions, "headline": headline, "subtitle": subtitle, "captions": captions, "trip_labels": trip_labels}
+    page = video.render_html(video.build_payload(month, story)).resolve()
+    out: dict = {"html": str(page)}
+    paths = {"html": page}
+    if mp4:
+        try:
+            paths["mp4"] = video.render_mp4(page).resolve()
+            out["mp4"] = str(paths["mp4"])
+        except RuntimeError as e:
+            out["mp4_error"] = str(e)
+    if all(p.is_relative_to(Path.cwd()) for p in paths.values()):
+        out["repo_relative_paths"] = {k: str(p.relative_to(Path.cwd())) for k, p in paths.items()}
+    if return_html:
+        out["html_content"] = page.read_text()
     return out
 
 

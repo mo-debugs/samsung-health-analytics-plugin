@@ -89,3 +89,16 @@ def test_pipeline(export, monkeypatch, tmp_path):
     payload = json.loads(html.split("const D = ", 1)[1].split(";\nconst NS", 1)[0])
     assert payload["headline"] == "test"
     assert "unknown_key" not in payload
+
+    # monthly highlights video: payload + animated page (the MP4 step needs a browser, so it is not run here)
+    from shealth import video
+    assert video.default_month() == "2025-02"  # data ends 2025-03-20, so March is not complete
+    vp = video.build_payload("2025-03", {"headline": "h", "captions": {"steps": "s", "bogus": "x"}})
+    assert (vp["month"]["label"], vp["prev"]["label"]) == ("March 2025", "February 2025")
+    assert vp["captions"] == {"steps": "s"}
+    assert vp["best_day"]["steps"] == 9000
+    with pytest.raises(ValueError):
+        video.build_payload("2024-06")
+    page = video.render_html(vp, tmp_path / "v.html").read_text()
+    assert "<title>March 2025 highlights</title>" in page
+    assert json.loads(page.split("const D = ", 1)[1].split(";\nconst NS", 1)[0])["headline"] == "h"

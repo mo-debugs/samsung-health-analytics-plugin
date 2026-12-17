@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=block">
+<style>
+/* A 1080x1920 stage that plays like a video. Every frame is a pure function of time: seek(t).
+   No CSS transitions or animations, so the MP4 export and the browser show the same frames. */
+:root {
+  --bg: #0b0d10; --surface: #14171c; --ink: #eef0f3; --ink-2: #b9bfc9; --muted: #8a909a;
+  --grid: #242930; --axis: #39404a; --hair: rgba(255, 255, 255, .10);
+  --prev: #3987e5; --cur: #f07a45; --p3: #199e70;
+  --good: #3bc43b; --bad: #ef6b6b; --same: #8a909a;
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+body { display: grid; place-items: center; font-family: var(--body); color: var(--ink); }
+#stage { width: 1080px; height: 1920px; position: relative; overflow: hidden; background: var(--bg); transform-origin: center; flex: none; }
+.scene { position: absolute; inset: 0; padding: 150px 84px 170px; display: flex; flex-direction: column; gap: 36px; opacity: 0; }
+.eyebrow { font: 500 30px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1, h2 { font-family: var(--display); margin: 0; letter-spacing: -.02em; text-wrap: balance; }
+h1 { font-size: 150px; line-height: .95; font-weight: 700; }
+h2 { font-size: 76px; line-height: 1.02; font-weight: 700; }
+p { margin: 0; }
+.lede { font-size: 44px; line-height: 1.3; color: var(--ink-2); text-wrap: pretty; }
+.caption { font: 500 46px/1.28 var(--display); color: var(--ink); text-wrap: pretty; margin-top: auto; }
+.big { font: 700 210px/0.9 var(--display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.unit { font: 500 40px/1.2 var(--body); color: var(--ink-2); }
+.from { font-size: 36px; color: var(--muted); }
+.from b { color: var(--ink-2); font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 12px; padding: 12px 26px; border-radius: 999px; border: 3px solid currentColor; font: 600 36px/1 var(--body); width: fit-content; font-variant-numeric: tabular-nums; }
+.good { color: var(--good); } .bad { color: var(--bad); } .same { color: var(--same); }
+.row { display: flex; gap: 28px; align-items: baseline; flex-wrap: wrap; }
+.legend { display: flex; gap: 40px; font-size: 32px; color: var(--ink-2); }
+.legend span { display: inline-flex; gap: 14px; align-items: center; }
+.sw { width: 26px; height: 26px; border-radius: 6px; display: inline-block; }
+.card { background: var(--surface); border: 2px solid var(--hair); border-radius: 32px; padding: 40px 44px; display: grid; gap: 14px; }
+.card .k { font-size: 36px; color: var(--ink-2); }
+.card .v { font: 700 104px/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.card .s { font-size: 32px; color: var(--muted); }
+.card .head { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.change { display: grid; gap: 12px; }
+.change .t { display: flex; justify-content: space-between; align-items: baseline; font-size: 40px; }
+.change .t b { font: 700 46px/1 var(--display); font-variant-numeric: tabular-nums; }
+.change .track { height: 30px; border-radius: 15px; background: var(--grid); position: relative; overflow: hidden; }
+.change .fill { position: absolute; top: 0; bottom: 0; left: 50%; border-radius: 15px; }
+.change .mid { position: absolute; left: 50%; top: -6px; bottom: -6px; width: 3px; background: var(--axis); }
+.change .verdict { font: 500 28px/1.2 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.action { background: var(--surface); border: 2px solid var(--hair); border-radius: 32px; padding: 40px 44px; display: grid; gap: 16px; border-left: 12px solid var(--cur); }
+.action .n { font: 500 28px/1 var(--mono); color: var(--muted); letter-spacing: .08em; }
+.action h3 { font: 700 54px/1.08 var(--display); margin: 0; letter-spacing: -.01em; }
+.action .target { font: 500 32px/1.35 var(--mono); color: var(--ink-2); }
+.disclaimer { font-size: 30px; color: var(--muted); line-height: 1.4; }
+svg text { font-family: var(--mono); fill: var(--muted); }
+#bar { position: absolute; left: 84px; right: 84px; bottom: 80px; height: 8px; border-radius: 4px; background: var(--grid); }
+#bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--ink-2); }
+#brand { position: absolute; left: 84px; right: 84px; top: 70px; display: flex; justify-content: space-between; font: 500 26px/1 var(--mono); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+/* playback controls: browser only, hidden in #render */
+#controls { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; background: rgba(20, 23, 28, .9); border: 1px solid var(--hair); border-radius: 999px; padding: 6px 14px; font: 500 13px/1 var(--mono); color: var(--ink-2); }
+#controls button { background: none; border: 0; color: var(--ink); font: 600 14px/1 var(--body); cursor: pointer; padding: 6px 8px; }
+#controls input { width: 220px; accent-color: var(--cur); }
+.render #controls { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="brand"><span id="brandL"></span><span id="brandR"></span></div>
+  <section class="scene" data-scene="intro">
+    <div class="eyebrow">Monthly highlights</div>
+    <h1 id="introMonth"></h1>
+    <p class="lede" id="introVs"></p>
+    <h2 id="introHeadline" style="margin-top:auto;font-size:96px"></h2>
+    <p class="lede" id="introSub"></p>
+  </section>
+  <section class="scene" data-scene="steps">
+    <div class="eyebrow">Movement</div>
+    <h2>Steps a day</h2>
+    <div class="row"><span class="big" id="stepsBig"></span></div>
+    <div class="row"><span class="chip" id="stepsChip"></span><span class="from" id="stepsFrom"></span></div>
+    <svg id="stepsChart" width="912" height="520" viewBox="0 0 912 520"></svg>
+    <div class="legend" id="stepsLegend"></div>
+    <p class="caption" data-caption="steps"></p>
+  </section>
+  <section class="scene" data-scene="sleep">
+    <div class="eyebrow">Sleep</div>
+    <h2>Hours a night</h2>
+    <div class="row"><span class="big" id="sleepBig"></span></div>
+    <div class="row"><span class="chip" id="sleepChip"></span><span class="from" id="sleepFrom"></span></div>
+    <svg id="sleepChart" width="912" height="380" viewBox="0 0 912 380"></svg>
+    <div class="split" id="sleepTiles"></div>
+    <p class="caption" data-caption="sleep"></p>
+  </section>
+  <section class="scene" data-scene="heart">
+    <div class="eyebrow">Recovery</div>
+    <h2>While you slept</h2>
+    <div id="heartCards" style="display:grid;gap:28px"></div>
+    <p class="caption" data-caption="heart"></p>
+  </section>
+  <section class="scene" data-scene="clock">
+    <div class="eyebrow">When you move</div>
+    <h2 id="clockTitle"></h2>
+    <svg id="clockChart" width="912" height="912" viewBox="-456 -456 912 912"></svg>
+    <div class="legend" id="clockLegend"></div>
+    <p class="caption" data-caption="clock"></p>
+  </section>
+  <section class="scene" data-scene="changes">
+    <div class="eyebrow">Biggest changes</div>
+    <h2 id="changesTitle"></h2>
+    <div id="changesList" style="display:grid;gap:44px;margin-top:20px"></div>
+    <p class="caption" data-caption="changes"></p>
+  </section>
+  <section class="scene" data-scene="moments">
+    <div class="eyebrow">Moments</div>
+    <h2>The month at a glance</h2>
+    <div id="momentCards" style="display:grid;gap:28px"></div>
+    <p class="caption" data-caption="moments"></p>
+  </section>
+  <section class="scene" data-scene="actions">
+    <div class="eyebrow" id="actionsEyebrow"></div>
+    <h2>Three things to try</h2>
+    <div id="actionList" style="display:grid;gap:28px"></div>
+    <p class="caption" data-caption="actions"></p>
+  </section>
+  <section class="scene" data-scene="outro">
+    <div class="eyebrow">Monthly highlights</div>
+    <h1 id="outroTitle" style="font-size:120px"></h1>
+    <p class="lede" id="outroLine"></p>
+    <p class="disclaimer" style="margin-top:auto">Made on your own machine from your Samsung Health export. Home days only; travel days are left out of the comparisons. Wellness patterns, not medical advice.</p>
+  </section>
+  <div id="bar"><i></i></div>
+</div>
+<div id="controls"><button id="play" type="button">Pause</button><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position"><span id="clockTxt">0:00</span><button id="restart" type="button">Restart</button></div>
+
+<script>
+const D = /*__PAYLOAD__*/null;
+const NS = "http://www.w3.org/2000/svg";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const seg = (p, a, b) => clamp((p - a) / (b - a));
+const fmtInt = (v) => v == null ? "–" : Math.round(v).toLocaleString("en-US");
+
+const A = D.compare.a, B = D.compare.b;          // previous month, this month
+const M = Object.fromEntries(D.compare.metrics.map((m) => [m.metric, m]));
+const cap = D.captions || {};
+
+function el(tag, attrs = {}, parent) {
+  const n = tag === "div" || tag === "span" || tag === "p" || tag === "h3" || tag === "b" ? document.createElement(tag) : document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) k === "text" ? (n.textContent = v) : k === "html" ? (n.innerHTML = v) : n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function clock(h) { if (h == null) return "–"; h = ((h % 24) + 24) % 24; const m = Math.round(h * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; }
+function hm(h) { if (h == null) return "–"; const m = Math.round(h * 60); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; }
+function fmt(k, v) {
+  if (v == null) return "–";
+  if (k === "sleep_h") return hm(v);
+  if (k === "bedtime_h" || k === "wake_h") return clock(v);
+  if (k === "distance_km") return v.toFixed(1);
+  return fmtInt(v);
+}
+const mean = (k, p) => M[k] && M[k][p] ? M[k][p].mean : null;
+function status(m) {
+  if (!m || m.delta == null) return "same";
+  if (!m.verdict || m.verdict === "no real difference" || m.better === "neutral") return "same";
+  return m.verdict.endsWith("improvement") ? "good" : "bad";
+}
+function deltaText(m) {
+  if (!m || m.delta == null) return "no data";
+  if (m.metric === "bedtime_h" || m.metric === "wake_h") {
+    const min = Math.round(m.delta * 60);
+    return min === 0 ? "same time" : `${Math.abs(min)} min ${min > 0 ? "later" : "earlier"}`;
+  }
+  if (m.delta_pct == null) return "–";
+  return `${m.delta_pct > 0 ? "▲ +" : m.delta_pct < 0 ? "▼ " : ""}${m.delta_pct}%`;
+}
+function chip(node, m) { node.className = `chip ${status(m)}`; node.textContent = `${deltaText(m)} vs ${D.prev.month_name}`; }
+function enter(node, p, at, dur = 0.12, dy = 40) {
+  const x = ease(seg(p, at, at + dur));
+  node.style.opacity = x; node.style.transform = `translateY(${(1 - x) * dy}px)`;
+}
+function countUp(node, k, v, p, at, dur = 0.35) {
+  node.textContent = v == null ? "–" : fmt(k, v * ease(seg(p, at, at + dur)));
+}
+const legendHTML = () => `<span><i class="sw" style="background:var(--cur)"></i>${esc(D.month.month_name)}</span><span><i class="sw" style="background:var(--prev)"></i>${esc(D.prev.month_name)} average</span>`;
+
+/* ------------------------------------------------------------ scene builders
+   build() runs once; each returns seek(p) with p = 0..1 through the scene. */
+
+function captionFor(name) {
+  const node = $(`[data-caption="${name}"]`);
+  if (node) node.textContent = cap[name] || "";
+  return node;
+}
+
+function barChart(svg, rows, key, prevMean, curMean, fmtAxis) {
+  const W = +svg.getAttribute("width"), H = +svg.getAttribute("height"), pad = { l: 0, r: 0, t: 20, b: 44 };
+  const vals = rows.map((r) => r[key]).filter((v) => v != null);
+  const max = Math.max(1, ...vals, prevMean || 0) * 1.08;
+  const n = D.month.days_in_month, bw = (W - pad.l - pad.r) / n;
+  const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / max);
+  const bars = rows.map((r) => {
+    const i = +r.day.slice(8, 10) - 1;
+    const h = r[key] == null ? 0 : (H - pad.b) - y(r[key]);
+    const rect = el("rect", { x: pad.l + i * bw + bw * 0.14, width: bw * 0.72, y: H - pad.b, height: 0, rx: Math.min(6, bw * 0.2),
+      fill: r.home ? "var(--cur)" : "var(--axis)" }, svg);
+    return { rect, h, i };
+  });
+  el("line", { x1: 0, x2: W, y1: H - pad.b, y2: H - pad.b, stroke: "var(--axis)", "stroke-width": 2 }, svg);
+  [1, 8, 15, 22, n].forEach((d) => el("text", { x: pad.l + (d - 0.5) * bw, y: H - 8, "text-anchor": "middle", "font-size": 24, text: d }, svg));
+  const ref = (v, color, dash) => v == null ? null : el("line", { x1: 0, x2: W, y1: y(v), y2: y(v), stroke: color, "stroke-width": 4, "stroke-dasharray": dash }, svg);
+  const lp = ref(prevMean, "var(--prev)", "14 10");
+  const lpText = prevMean == null ? null : el("text", { x: W, y: y(prevMean) - 12, "text-anchor": "end", "font-size": 26, fill: "var(--prev)", text: fmtAxis(prevMean) }, svg);
+  if (lpText) lpText.style.fill = "var(--prev)";
+  return (p) => {
+    bars.forEach(({ rect, h, i }) => {
+      const x = ease(seg(p, 0.25 + i * 0.012, 0.45 + i * 0.012));
+      rect.setAttribute("y", H - pad.b - h * x); rect.setAttribute("height", h * x);
+    });
+    [lp, lpText].forEach((n) => n && (n.style.opacity = ease(seg(p, 0.7, 0.8))));
+  };
+}
+
+const SCENES = {
+  intro: { dur: 6, build(root) {
+    $("#introMonth").textContent = D.month.label;
+    $("#introVs").textContent = `compared with ${D.prev.label}`;
+    $("#introHeadline").textContent = D.headline || `${D.month.month_name} vs ${D.prev.month_name}`;
+    $("#introSub").textContent = D.subtitle || "";
+    return (p) => {
+      enter($(".eyebrow", root), p, 0.02); enter($("#introMonth"), p, 0.06, 0.15, 80); enter($("#introVs"), p, 0.16);
+      enter($("#introHeadline"), p, 0.32, 0.15); enter($("#introSub"), p, 0.45);
+    };
+  } },
+
+  steps: { dur: 8, build(root) {
+    const m = M.steps, cur = mean("steps", B), prev = mean("steps", A);
+    chip($("#stepsChip"), m);
+    $("#stepsFrom").innerHTML = `from <b>${fmtInt(prev)}</b>`;
+    $("#stepsLegend").innerHTML = legendHTML();
+    const chart = barChart($("#stepsChart"), D.days[B] || [], "steps", prev, cur, fmtInt);
+    captionFor("steps");
+    return (p) => {
+      enter($(".eyebrow", root), p, 0); enter($("h2", root), p, 0.03);
+      countUp($("#stepsBig"), "steps", cur, p, 0.05); enter($("#stepsBig"), p, 0.05);
+      enter($("#stepsChip").parentNode, p, 0.2); chart(p); enter($("#stepsLegend"), p, 0.7); enter($("[data-caption=steps]"), p, 0.6);
+    };
+  } },
+
+  sleep: { dur: 8, build(root) {
+    const m = M.sleep_h, cur = mean("sleep_h", B), prev = mean("sleep_h", A);
+    chip($("#sleepChip"), m);
+    $("#sleepFrom").innerHTML = `from <b>${hm(prev)}</b>`;
+    const chart = barChart($("#sleepChart"), D.days[B] || [], "sleep_h", prev, cur, hm);
+    const tiles = $("#sleepTiles");
+    ["bedtime_h", "sleep_score"].forEach((k) => {
+      const mm = M[k]; if (!mm) return;
+      el("div", { class: "card", html: `<div class="k">${k === "bedtime_h" ? "Bedtime" : "Sleep score"}</div>
+        <div class="v" style="font-size:84px">${fmt(k, mean(k, B))}</div>
+        <div class="s"><span class="${status(mm)}">${esc(deltaText(mm))}</span> · was ${fmt(k, mean(k, A))}</div>` }, tiles);
+    });
+    captionFor("sleep");
+    return (p) => {
+      enter($(".eyebrow", root), p, 0); enter($("h2", root), p, 0.03);
+      const x = ease(seg(p, 0.05, 0.4)); $("#sleepBig").textContent = cur == null ? "–" : hm(cur * x); enter($("#sleepBig"), p, 0.05);
+      enter($("#sleepChip").parentNode, p, 0.2); chart(p);
+      $$(".card", tiles).forEach((c, i) => enter(c, p, 0.55 + i * 0.06)); enter($("[data-caption=sleep]"), p, 0.7);
+    };
+  } },
+
+  heart: { dur: 7, build(root) {
+    const box = $("#heartCards");
+    const items = [["sleeping_hr", "Sleeping heart rate", "bpm"], ["sleeping_hrv", "Sleeping HRV", "ms"], ["vitality", "Energy score", "out of 100"]]
+      .filter(([k]) => mean(k, B) != null);
+    const cards = items.map(([k, label, unit]) => {
+      const mm = M[k];
+      const c = el("div", { class: "card", html: `<div class="head"><span class="k">${label}</span><span class="chip ${status(mm)}">${esc(deltaText(mm))}</span></div>
+        <div class="row"><span class="v"></span><span class="unit">${unit}</span></div><div class="s">${esc(D.prev.month_name)}: ${fmt(k, mean(k, A))} ${unit}</div>` }, box);
+      return { c, k, v: mean(k, B) };
+    });
+    if (!cards.length) el("p", { class: "lede", text: "No overnight heart data this month." }, box);
+    captionFor("heart");
+    return (p) => {
+      enter($(".eyebrow", root), p, 0); enter($("h2", root), p, 0.03);
+      cards.forEach(({ c, k, v }, i) => { enter(c, p, 0.08 + i * 0.12); countUp($(".v", c), k, v, p, 0.08 + i * 0.12, 0.3); });
+      enter($("[data-caption=heart]"), p, 0.6);
+    };
+  } },
+
+  clock: { dur: 7, build(root) {
+    const svg = $("#clockChart"), cur = D.hourly[B] || Array(24).fill(0), prev = D.hourly[A] || Array(24).fill(0);
+    const max = Math.max(1, ...cur, ...prev), R0 = 100, R1 = 330;
+    const r = (v) => R0 + (R1 - R0) * Math.sqrt(v / max);
+    const pt = (h, rad) => [Math.sin(h / 24 * 2 * Math.PI) * rad, -Math.cos(h / 24 * 2 * Math.PI) * rad];
+    [0.25, 0.5, 1].forEach((f) => el("circle", { r: R0 + (R1 - R0) * Math.sqrt(f), fill: "none", stroke: "var(--grid)", "stroke-width": 2 }, svg));
+    [0, 6, 12, 18].forEach((h) => { const [x, y] = pt(h, R1 + 22); el("text", { x, y: y + (h === 12 ? 30 : h === 0 ? -6 : 10), "text-anchor": h === 6 ? "start" : h === 18 ? "end" : "middle", "font-size": 28, text: `${String(h).padStart(2, "0")}:00` }, svg); });
+    const wedges = cur.map((v, h) => {
+      const a0 = h, a1 = h + 1, [x0, y0] = pt(a0, R0), [x1, y1] = pt(a1, R0);
+      return { h, v, path: el("path", { fill: "var(--cur)", opacity: 0.9 }, svg), d: (rr) => { const [X0, Y0] = pt(a0 + 0.06, rr), [X1, Y1] = pt(a1 - 0.06, rr); return `M${x0},${y0} L${X0},${Y0} A${rr},${rr} 0 0 1 ${X1},${Y1} L${x1},${y1} A${R0},${R0} 0 0 0 ${x0},${y0}Z`; } };
+    });
+    const ring = prev.map((v, h) => pt(h + 0.5, r(v)));
+    const outline = el("path", { d: `M${ring.map((q) => q.join(",")).join(" L")} Z`, fill: "none", stroke: "var(--prev)", "stroke-width": 5, "stroke-dasharray": "14 10" }, svg);
+    const peak = cur.indexOf(Math.max(...cur)), prevPeak = prev.indexOf(Math.max(...prev));
+    const center = el("text", { x: 0, y: 14, "text-anchor": "middle", "font-size": 44, text: clock(peak) }, svg);
+    center.style.fill = "var(--ink)";
+    el("text", { x: 0, y: 54, "text-anchor": "middle", "font-size": 22, text: "PEAK HOUR" }, svg);
+    $("#clockTitle").textContent = peak === prevPeak ? `Busiest hour: ${clock(peak)}, same as ${D.prev.month_name}` : `Busiest hour moved to ${clock(peak)} (was ${clock(prevPeak)})`;
+    $("#clockLegend").innerHTML = `<span><i class="sw" style="background:var(--cur)"></i>${esc(D.month.month_name)}, steps per hour</span><span><i class="sw" style="background:var(--prev)"></i>${esc(D.prev.month_name)}</span>`;
+    captionFor("clock");
+    return (p) => {
+      enter($(".eyebrow", root), p, 0); enter($("h2", root), p, 0.03);
+      wedges.forEach((w) => { const x = ease(seg(p, 0.08 + w.h * 0.018, 0.2 + w.h * 0.018)); w.path.setAttribute("d", w.d(R0 + (r(w.v) - R0) * x)); });
+      outline.style.opacity = ease(seg(p, 0.55, 0.7)); enter($("#clockLegend"), p, 0.55); enter($("[data-caption=clock]"), p, 0.65);
+    };
+  } },
+
+  changes: { dur: 8, build(root) {
+    const list = $("#changesList"), rows = D.biggest_changes || [];
+    const maxPct = Math.max(10, ...rows.map((r) => Math.abs(r.delta_pct || 0)));
+    $("#changesTitle").textContent = rows.length ? `${D.month.month_name} vs ${D.prev.month_name}` : "A steady month";
+    const items = rows.map((r) => {
+      const m = M[r.metric], s = status(m), pct = r.delta_pct || 0;
+      const c = el("div", { class: "change", html: `<div class="t"><span>${esc(r.label)}</span><b class="${s}">${esc(deltaText(m))}</b></div>
+        <div class="track"><i class="mid"></i><i class="fill" style="background:var(--${s === "same" ? "axis" : s})"></i></div>
+        <div class="verdict">${esc(r.verdict || "")} · ${fmt(r.metric, mean(r.metric, A))} → ${fmt(r.metric, mean(r.metric, B))}</div>` }, list);
+      return { c, fill: $(".fill", c), w: Math.abs(pct) / maxPct * 50, neg: pct < 0 };
+    });
+    if (!items.length) el("p", { class: "lede", text: "No change was big enough to call out." }, list);
+    captionFor("changes");
+    return (p) => {
+      enter($(".eyebrow", root), p, 0); enter($("h2", root), p, 0.03);
+      items.forEach(({ c, fill, w, neg }, i) => {
+        enter(c, p, 0.08 + i * 0.08);
+        const x = ease(seg(p, 0.14 + i * 0.08, 0.34 + i * 0.08)) * w;
+        fill.style.width = `${x}%`; fill.style.left = neg ? `${50 - x}%` : "50%";
+      });
+      enter($("[data-caption=changes]"), p, 0.65);
+    };
+  } },
+
+  moments: { dur: 7, build(root) {
+    const box = $("#momentCards"), T = D.totals || {}, cur = T[B] || {}, prev = T[A] || {};
+    const labels = Object.fromEntries((D.trip_labels || []).map((l) => [l.start, l.label]));
+    const day = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+    const cards = [];
+    if (cur.steps != null) cards.push(["Steps this month", fmtInt(cur.steps), `${D.prev.month_name}: ${fmtInt(prev.steps)}`]);
+    if (D.best_day) cards.push(["Most active day", fmtInt(D.best_day.steps), `steps on ${day(D.best_day.day)}`]);
+    if (D.best_night) cards.push(["Best night", `${fmtInt(D.best_night.sleep_score)}`, `sleep score, ${hm(D.best_night.sleep_h)} on the night to ${day(D.best_night.day)}`]);
+    (D.trips || []).slice(0, 2).forEach((t) => cards.push(["Trip", labels[t.start] || `UTC${t.utc_offset}`, `${t.days} day${t.days === 1 ? "" : "s"} away from ${day(t.start)}`]));
+    const nodes = cards.slice(0, 4).map(([k, v, s]) => el("div", { class: "card", html: `<div class="k">${esc(k)}</div><div class="v" style="font-size:88px">${esc(v)}</div><div class="s">${esc(s)}</div>` }, box));
+    captionFor("moments");
+    return (p) => {
+      enter($(".eyebrow", root), p, 0); enter($("h2", root), p, 0.03);
+      nodes.forEach((n, i) => enter(n, p, 0.08 + i * 0.1)); enter($("[data-caption=moments]"), p, 0.6);
+    };
+  } },
+
+  actions: { dur: 7, build(root) {
+    const next = new Date(D.month.end + "T12:00:00"); next.setDate(next.getDate() + 1);
+    $("#actionsEyebrow").textContent = `For ${next.toLocaleDateString("en-US", { month: "long" })}`;
+    const list = $("#actionList");
+    const acts = (D.actions || []).slice(0, 3);
+    const nodes = acts.map((a, i) => el("div", { class: "action", html: `<div class="n">0${i + 1}</div><h3>${esc(a.title)}</h3>${a.target ? `<div class="target">${esc(a.target)}</div>` : ""}` }, list));
+    if (!nodes.length) el("p", { class: "lede", text: "Ask Claude for three actions based on this month." }, list);
+    captionFor("actions");
+    return (p) => {
+      enter($(".eyebrow", root), p, 0); enter($("h2", root), p, 0.03);
+      nodes.forEach((n, i) => enter(n, p, 0.1 + i * 0.12, 0.12, 60)); enter($("[data-caption=actions]"), p, 0.6);
+    };
+  } },
+
+  outro: { dur: 2, build(root) {
+    $("#outroTitle").textContent = `See you in ${(() => { const d = new Date(D.month.end + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toLocaleDateString("en-US", { month: "long" }); })()}`;
+    $("#outroLine").textContent = `${D.month.label} vs ${D.prev.label}`;
+    return (p) => { enter($("#outroTitle"), p, 0, 0.3); enter($("#outroLine"), p, 0.15, 0.3); enter($(".disclaimer", root), p, 0.25, 0.3); };
+  } },
+};
+
+/* ------------------------------------------------------------ timeline */
+
+const timeline = [];
+(D.scenes || Object.keys(SCENES)).forEach((name) => {
+  const def = SCENES[name], root = $(`[data-scene="${name}"]`);
+  if (def && root) timeline.push({ name, root, dur: def.dur, seek: def.build(root) });
+});
+const raw = timeline.reduce((s, x) => s + x.dur, 0);
+const scale = (D.duration_s || raw) / raw;
+let t0 = 0;
+timeline.forEach((x) => { x.dur *= scale; x.start = t0; t0 += x.dur; });
+const DURATION = t0;
+const FADE = 0.35;
+$("#brandL").textContent = `${D.month.label}`;
+$("#brandR").textContent = "Samsung Health · local";
+
+function seek(t) {
+  t = clamp(t, 0, DURATION - 1e-6);
+  timeline.forEach((x) => {
+    const local = t - x.start;
+    const on = local >= -FADE && local < x.dur;
+    x.root.style.display = on ? "flex" : "none";
+    if (!on) return;
+    const fin = local < 0 ? 0 : clamp(local / FADE), fout = x.name === "outro" ? 1 : clamp((x.dur - local) / FADE);
+    x.root.style.opacity = Math.min(fin, fout);
+    x.seek(clamp(local / x.dur));
+  });
+  $("#bar i").style.width = `${t / DURATION * 100}%`;
+}
+window.seek = seek;
+window.DURATION = DURATION;
+
+/* ------------------------------------------------------------ playback (browser) */
+
+const RENDER = location.hash === "#render";
+if (RENDER) document.documentElement.classList.add("render");
+function fit() {
+  const s = RENDER ? 1 : Math.min(innerWidth / 1080, innerHeight / 1920);
+  $("#stage").style.transform = `scale(${s})`;
+}
+addEventListener("resize", fit); fit();
+
+let playing = !RENDER, pos = 0, last = null;
+const scrub = $("#scrub");
+function tick(now) {
+  if (playing) { if (last != null) pos += (now - last) / 1000; if (pos >= DURATION) { pos = DURATION; playing = false; $("#play").textContent = "Play"; } }
+  last = now;
+  seek(pos);
+  scrub.value = Math.round(pos / DURATION * 1000);
+  $("#clockTxt").textContent = `${Math.floor(pos / 60)}:${String(Math.floor(pos % 60)).padStart(2, "0")}`;
+  requestAnimationFrame(tick);
+}
+$("#play").onclick = () => { if (pos >= DURATION) pos = 0; playing = !playing; $("#play").textContent = playing ? "Pause" : "Play"; };
+$("#restart").onclick = () => { pos = 0; playing = true; $("#play").textContent = "Pause"; };
+scrub.oninput = () => { pos = scrub.value / 1000 * DURATION; };
+addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); $("#play").click(); } });
+
+const fontsReady = Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]);
+fontsReady.then(() => {
+  seek(0);
+  window.__ready = true;
+  if (!RENDER) requestAnimationFrame(tick);
+});
+</script>
+</body>
+</html>

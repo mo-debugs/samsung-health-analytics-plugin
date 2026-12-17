@@ -231,9 +231,9 @@ def compare_periods(period_a: str | None = None, period_b: str | None = None, me
             "note": "effect_size_d is Cohen's d (0.2 small, 0.5 medium, 0.8 large). Positive delta means B is higher than A."}
 
 
-def hourly_profile(period: str | None = None, home_only: bool = True) -> dict:
+def hourly_profile(period: str | None = None, home_only: bool = True, periods: list[dict] | None = None) -> dict:
     """Average steps per hour of day, per period. Shows *when* you move."""
-    periods = load_periods()
+    periods = periods or load_periods()
     con = connect()
     rows = _rows(con, f"""
         with {_period_cte(periods)}
@@ -323,10 +323,10 @@ def trips(min_days: int = 2) -> dict:
             "note": "Away = the day's timezone covers under 35% of the surrounding 90 days. Trips longer than about a month read as a move."}
 
 
-def sleep_timing(home_only: bool = True) -> dict:
+def sleep_timing(home_only: bool = True, periods: list[dict] | None = None) -> dict:
     con = connect()
     rows = _rows(con, f"""
-        with {_period_cte(load_periods())}
+        with {_period_cte(periods or load_periods())}
         select period, avg(bedtime_h) bed, avg(wake_h) wake, stddev_samp(bedtime_h) bed_sd, avg(sleep_h) sleep_h, count(bedtime_h) nights,
                avg(sleep_segments) segments, avg(case when sleep_segments > 1 then 100.0 else 0 end) pct_split_nights,
                avg(nap_min) filter (where sleep_h is not null) nap_min
