@@ -101,4 +101,4 @@ def test_pipeline(export, monkeypatch, tmp_path):
         video.build_payload("2024-06")
     page = video.render_html(vp, tmp_path / "v.html").read_text()
     assert "<title>March 2025 highlights</title>" in page
-    assert json.loads(page.split("const D = ", 1)[1].split(";\nconst NS", 1)[0])["headline"] == "h"
+    assert json.loads(page.split("const D = ", 1)[1].split(";\nconst $", 1)[0])["headline"] == "h"
