@@ -1,0 +1,10 @@
+[[period]]
+name = "A"
+start = "2025-01-01"
+end = "2025-01-31"
+tz_offsets = ["+01:00"]
+
+[[period]]
+name = "B"
+start = "2025-03-01"
+end = "2025-03-31"
