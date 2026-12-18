@@ -5,17 +5,17 @@ description: Load a Samsung Health export into the local database and choose wha
 
 # Health setup
 
-## Get the export
+## Get the export (one-time setup, no paths to type)
 
-If the user has no export yet, tell them how to get one:
-Samsung Health app > profile > Settings (gear) > Download personal data > Download. The phone saves a folder (or zip) under `Download/Samsung Health/`; they copy it to this computer.
+Call `setup_inbox`. It finds the cloud drive on this computer (Google Drive, OneDrive, Dropbox or iCloud Drive), makes a `Samsung Health` folder there and remembers it. `~/Downloads` is always checked as well.
+
+Tell the user its `phone_steps` in one or two lines, for example: "On your phone: Samsung Health > profile > Settings > Download personal data. When it's done, tap Share and save it to Google Drive > Samsung Health. That's the only step, every month." Android phones have no iCloud Drive app, so if `provider` is iCloud Drive, suggest emailing or Quick Sharing the zip to this computer instead. If no cloud drive was found, Downloads is the easy path.
 
 ## Load it
 
-If exports sync into the inbox (see README, Monthly autopilot), `refresh_from_inbox` loads the newest one, also from a zip dropped straight into the data folder, and rebuilds the report and video. Otherwise:
+If `export_waiting` is set, or once the user says they have exported, call `ingest_export` with no path: it loads the newest export from the inbox or Downloads. Only pass a path if the user names a specific file (`~` is fine). It replaces the previous database, so a fresh export always gives the full history. The raw export stays local; only aggregates reach the conversation.
 
-
-Call `ingest_export` with the path to the zip or the extracted folder (`~` is fine). It replaces the previous database, so a fresh export always gives the full history. The raw export stays local; only aggregates reach the conversation.
+Later exports load themselves: the plugin's start-of-session check and `refresh_from_inbox` pick up anything new in the same folder.
 
 Report back in two or three lines: date range, days of data, and how many trips were detected.
 

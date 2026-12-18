@@ -16,6 +16,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from . import analytics as an
 from . import dashboard
+from . import inbox as ib
 from . import story as story_text
 from .ingest import ingest
 from . import pipeline
@@ -25,8 +26,8 @@ mcp = MCPServer(
     "samsung-health",
     instructions=(
         "Personal Samsung Health analytics over a local DuckDB file. "
-        "If `overview` says there is no data, ask the user for their Samsung Health export zip "
-        "(Samsung Health app > Settings > Download personal data) and call `ingest_export`. "
+        "If `overview` says there is no data, call `setup_inbox` and give the user its `phone_steps`, "
+        "then `ingest_export` with no path once they have exported. "
         "Then: `compare_periods` for any two periods (config or ad hoc date ranges), `monthly_trends` for "
         "month-over-month change, `trips` for travel detected from timezones, `hourly_profile` / "
         "`weekday_profile` for when activity happens, `rolling_baseline` for unusual days, and `run_sql` "
@@ -51,9 +52,29 @@ def tool(fn):
 # ---------------------------------------------------------------- setup
 
 @tool
-def ingest_export(path: str) -> dict:
+def setup_inbox() -> dict:
+    """Pick where exports land, without asking the user for a path: a `Samsung Health` folder in the cloud
+    drive on this computer (Google Drive, OneDrive, Dropbox or iCloud Drive), created if needed, else a local
+    folder. ~/Downloads is always checked too. Returns the folder and the phone steps to tell the user."""
+    path, provider = ib.resolve(create=True)
+    found = pipeline.find_newest(path, also=(an.HOME,), downloads=True)
+    return {"inbox": str(path), "provider": provider, "cloud_drives": [n for n, _ in ib.cloud_roots()],
+            "phone_steps": ib.share_hint(path, provider),
+            "export_waiting": found.name if found else None,
+            "next": "Tell the user phone_steps in one or two lines. If export_waiting is set, call ingest_export with no path."}
+
+
+@tool
+def ingest_export(path: str = "") -> dict:
     """Load a Samsung Health export (.zip or extracted folder) into the local database, replacing the old one.
-    Takes about 10 seconds. Re-run whenever the user downloads a fresh export."""
+    Takes about 10 seconds. With no path, loads the newest export in the inbox or ~/Downloads.
+    Re-run whenever the user downloads a fresh export."""
+    if not path:
+        found = pipeline.find_newest(pipeline.default_inbox(), also=(an.HOME,), downloads=True)
+        if found is None:
+            inbox, provider = ib.resolve()
+            raise FileNotFoundError(f"No export found in {inbox} or ~/Downloads yet. {ib.share_hint(inbox, provider)}")
+        path = str(found)
     src = Path(path).expanduser()
     if not src.is_absolute() and not src.exists():
         src = an.HOME / src  # e.g. "export.zip" dropped into the data folder
@@ -186,15 +207,18 @@ def refresh_from_inbox(cadence: str = "monthly", video: bool = True) -> dict:
     then rebuild the report (and the monthly video) with the zero-token template story. Returns only
     status, file paths and the 3 biggest changes, so the check-in costs few tokens.
     cadence: "monthly" (full report) or "weekly" (last 7 days vs the 7 before, short report)."""
-    if not an.DB_PATH.exists() and pipeline.find_newest(pipeline.default_inbox(), also=(an.HOME,)) is None:
-        return {"status": "no data", "next": "Tell the user how to export (health-setup skill) and where to put it."}
+    inbox, provider = ib.resolve()
+    if not an.DB_PATH.exists() and pipeline.find_newest(inbox, also=(an.HOME,), downloads=True) is None:
+        return {"status": "no data", "phone_steps": ib.share_hint(inbox, provider),
+                "next": "Tell the user phone_steps in one or two lines."}
     try:
         res = pipeline.refresh(story="auto", video=video, cadence=cadence)
     except FileNotFoundError:
         res = {"status": "no export in inbox"}
     if res["status"] != "refreshed":
-        return {**res, "data_until": str(an.overview()["span"]["last_day"]), "inbox": str(pipeline.default_inbox()),
-                "next": "If data_until is more than a week old, remind the user to export from Samsung Health."}
+        return {**res, "data_until": str(an.overview()["span"]["last_day"]), "inbox": str(inbox),
+                "phone_steps": ib.share_hint(inbox, provider),
+                "next": "If data_until is more than a week old, remind the user with phone_steps, in one or two lines."}
     brief = json.loads(Path(res["highlights"]).read_text())
     top = sorted((m for m in brief["metrics"].values() if m["d"] is not None and m["better"] != "neutral"),
                  key=lambda m: abs(m["d"]), reverse=True)[:3]

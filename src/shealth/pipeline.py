@@ -4,8 +4,9 @@
     shealth-refresh --watch         # keep running, refresh whenever a new export lands
     shealth-refresh --story auto --video   # unattended: template words, plus the highlights video
 
-The inbox is any folder an export can land in: `$SHEALTH_HOME/inbox` by default, or a
-Google Drive / Syncthing / Dropbox folder that mirrors the phone's `Download/Samsung Health`.
+The inbox is found by `inbox.resolve()`: `$SHEALTH_INBOX`, the folder chosen at setup, a
+`Samsung Health` folder in Google Drive / OneDrive / Dropbox / iCloud Drive, or `$SHEALTH_HOME/inbox`.
+`~/Downloads` is checked too, for Samsung exports only.
 An export is skipped when it was already ingested, so the watcher is safe to leave running.
 """
 
@@ -23,25 +24,20 @@ from pathlib import Path
 
 from . import analytics as an
 from . import dashboard
+from . import inbox as ib
 from . import story as st
 from .ingest import ingest
 
 STATE = "last_ingest.json"
 STORY = "story.json"
-# files a sync client is still writing
-PARTIAL = (".tmp", ".part", ".partial", ".crdownload", ".download", ".!sync", ".syncthing")
+PARTIAL = ib.PARTIAL
 # story parts that stay true across refreshes; headline/subtitle describe one month and are dropped
 CARRY_OVER = ("actions", "callouts", "travel_note", "trip_labels")
-# folders under $SHEALTH_HOME that are not exports: ingest's unzip target and the inbox itself
-SKIP_DIRS = {"raw", "inbox"}
+SKIP_DIRS = ib.SKIP_DIRS
 
 
 def default_inbox() -> Path:
-    return Path(os.environ.get("SHEALTH_INBOX", an.HOME / "inbox")).expanduser()
-
-
-def _is_export_dir(p: Path) -> bool:
-    return p.is_dir() and any(p.rglob("com.samsung.*.csv"))
+    return ib.resolve()[0]
 
 
 def _fingerprint(p: Path) -> dict:
@@ -51,25 +47,26 @@ def _fingerprint(p: Path) -> dict:
             "mtime": max((s.st_mtime for s in stats), default=0), "files": len(files)}
 
 
-def find_newest(src: Path, also: tuple[Path, ...] = ()) -> Path | None:
-    """`src` itself if it is an export, else the newest export zip or folder inside it or in `also`."""
-    found = [p for p in (_newest_in(src), *(_newest_in(a) for a in also if a != src)) if p is not None]
-    return max(found, key=lambda p: _fingerprint(p)["mtime"], default=None)
+def find_newest(src: Path, also: tuple[Path, ...] = (), downloads: bool = False) -> Path | None:
+    """`src` itself if it is an export, else the newest export zip or folder inside it or in `also`
+    (and, with `downloads`, the newest Samsung export in ~/Downloads)."""
+    found = [ib.newest_in(src), *(ib.newest_in(a) for a in also if a != src)]
+    if downloads:
+        found.append(ib.newest_in_downloads(ib.downloads_dir()))
+    return max((p for p in found if p is not None), key=lambda p: _fingerprint(p)["mtime"], default=None)
 
 
-def _newest_in(src: Path) -> Path | None:
-    if src.is_file():
-        return src if src.suffix == ".zip" else None
-    if not src.is_dir():
-        return None
-    if any(src.glob("com.samsung.*.csv")):
-        return src
-    candidates = [
-        p for p in src.iterdir()
-        if not p.name.startswith(".") and not p.name.endswith(PARTIAL) and p.name not in SKIP_DIRS
-        and ((p.is_file() and p.suffix == ".zip") or _is_export_dir(p))
-    ]
-    return max(candidates, key=lambda p: _fingerprint(p)["mtime"], default=None)
+def _scan(src: Path) -> Path | None:
+    """The default inbox also covers ~/Downloads and exports dropped straight into the data folder."""
+    if src == default_inbox():
+        return find_newest(src, also=(an.HOME,), downloads=True)
+    return find_newest(src)
+
+
+def _is_new(fp: dict) -> bool:
+    """Not loaded yet, and not older than what was (say, an old export left in Downloads)."""
+    last = _read_json(an.HOME / STATE)
+    return not last or (last != fp and fp["mtime"] >= last.get("mtime", 0))
 
 
 def _read_json(path: Path) -> dict | None:
@@ -119,13 +116,13 @@ def refresh(src: Path | None = None, force: bool = False, out: Path | None = Non
     if cadence not in CADENCES:
         raise ValueError(f"cadence must be one of {list(CADENCES)}")
     src = (src or default_inbox()).expanduser()
-    # an export dropped straight into the data folder counts too
-    export = find_newest(src, also=(an.HOME,) if src == default_inbox() else ())
+    export = _scan(src)
     if export is None:
-        raise FileNotFoundError(f"no Samsung Health export (.zip or folder of com.samsung.*.csv) in {src}")
+        where = f"{src} or ~/Downloads" if src == default_inbox() else str(src)
+        raise FileNotFoundError(f"no Samsung Health export (.zip or folder of com.samsung.*.csv) in {where}")
     state_path = an.HOME / STATE
     fp = _fingerprint(export)
-    if not force and _read_json(state_path) == fp:
+    if not force and not _is_new(fp):
         return {"status": "unchanged", "export": str(export)}
 
     result = ingest(export, an.DB_PATH)
@@ -180,8 +177,8 @@ def watch(src: Path, interval: float, settle: float, then: str | None, story: st
     print(f"watching {src} every {interval:.0f}s (Ctrl+C to stop)", flush=True)
     while True:
         try:
-            export = find_newest(src)
-            if export is not None and _read_json(an.HOME / STATE) != _fingerprint(export):
+            export = _scan(src)
+            if export is not None and _is_new(_fingerprint(export)):
                 _wait_until_stable(export, settle)
                 _report(refresh(src, story=story, video=video, cadence=cadence), then)
         except (FileNotFoundError, ValueError, OSError) as e:
@@ -199,7 +196,7 @@ def _report(result: dict, then: str | None) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Ingest the newest Samsung Health export and refresh the dashboard")
-    p.add_argument("source", nargs="?", type=Path, help="export zip/folder, or a folder exports land in (default: $SHEALTH_INBOX or $SHEALTH_HOME/inbox)")
+    p.add_argument("source", nargs="?", type=Path, help="export zip/folder, or a folder exports land in (default: the inbox from setup, plus ~/Downloads)")
     p.add_argument("--watch", action="store_true", help="keep running and refresh whenever a new export appears")
     p.add_argument("--interval", type=float, default=60, help="seconds between checks in --watch mode")
     p.add_argument("--settle", type=float, default=10, help="seconds a new export must stay unchanged before ingesting")
@@ -211,9 +208,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--video", action="store_true", help="also render the monthly highlights video (needs the video extra)")
     p.add_argument("--then", help="shell command to run after each refresh ($SHEALTH_DASHBOARD and $SHEALTH_HIGHLIGHTS hold the output paths)")
     args = p.parse_args(argv)
-    src = (args.source or default_inbox()).expanduser()
     if args.source is None:
-        src.mkdir(parents=True, exist_ok=True)  # first run: create the inbox to drop exports into
+        src, provider = ib.resolve(create=True)  # first run: create the inbox to drop exports into
+        print(f"inbox: {src} ({provider})", file=sys.stderr, flush=True)
+    else:
+        src = args.source.expanduser()
     try:
         if args.watch:
             watch(src, args.interval, args.settle, args.then, args.story, args.video, args.cadence)
