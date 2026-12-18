@@ -105,3 +105,81 @@ def test_pipeline(export, monkeypatch, tmp_path):
     auto = video.auto_story(vp)
     assert auto["captions"]["steps"].startswith("Steps")
     assert "narration" in auto and auto["headline"].startswith("March")
+
+def test_refresh_from_inbox(export, monkeypatch, tmp_path):
+    from shealth import pipeline
+
+    src, _, periods = export
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(an, "HOME", home)
+    monkeypatch.setattr(an, "DB_PATH", home / "health.duckdb")
+    monkeypatch.setattr(an, "PERIODS_PATH", periods)
+
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    (inbox / "half-synced.zip.tmp").write_text("partial")
+    with pytest.raises(FileNotFoundError):
+        pipeline.refresh(inbox)
+
+    src.rename(inbox / "samsunghealth_me_20250401")
+    pipeline.save_story({"headline": "old month", "actions": [{"title": "Walk more"}]}, home)
+    out = tmp_path / "d.html"
+    first = pipeline.refresh(inbox, out=out)
+    assert first["status"] == "refreshed" and first["days"] != "0"
+    payload = json.loads(out.read_text().split("const D = ", 1)[1].split(";\nconst NS", 1)[0])
+    assert payload["actions"] == [{"title": "Walk more"}]  # plan carried over
+    assert "headline" not in payload  # month-specific text is not
+
+    assert pipeline.refresh(inbox, out=out)["status"] == "unchanged"
+
+    # zero-token template story and the highlights brief for the video
+    auto = pipeline.refresh(inbox, force=True, out=out, story="auto")
+    assert auto["story"] == "template (0 tokens)"
+    payload = json.loads(out.read_text().split("const D = ", 1)[1].split(";\nconst NS", 1)[0])
+    assert payload["headline"] == "No real change between A and B."  # synthetic days have no variance
+    brief = json.loads((home / "brief.json").read_text())
+    assert brief["metrics"]["steps"]["delta_pct"] == 80.0 and len(json.dumps(brief)) < 4000
+
+    monkeypatch.setattr(pipeline, "render_video", lambda text: f"rendered with {len(text['actions'])} actions")
+    assert pipeline.refresh(inbox, force=True, out=out, video=True)["video"] == "rendered with 1 actions"
+
+    weekly = pipeline.render_outputs(cadence="weekly")
+    html = (home / "dashboard-weekly.html").read_text()
+    assert '"cadence":"weekly"' in html and weekly["highlights"].endswith("brief-weekly.json")
+    assert json.loads((home / "brief-weekly.json").read_text())["periods"] == ["Previous 7 days", "Last 7 days"]
+    assert an.FORCE_WINDOW_DAYS is None  # weekly does not leak into later calls
+    weeks = an.weekly_trends(["steps"])
+    assert weeks[0]["week"] == "2025-W01" and weeks[1]["wow_pct"]["steps"] is not None
+
+    # an export dropped straight into the data folder is found too; ingest's unzip folder is not
+    (home / "raw").mkdir(exist_ok=True)
+    (home / "raw" / "com.samsung.shealth.sleep.1.csv").write_text("x")
+    assert pipeline.find_newest(inbox, also=(home,)).name == "samsunghealth_me_20250401"
+
+    from shealth import server
+    monkeypatch.setenv("SHEALTH_INBOX", str(inbox))
+    checkin = server.refresh_from_inbox(cadence="weekly", video=False)
+    assert checkin["status"] == "unchanged" and checkin["data_until"] == "2025-03-20"
+
+    monkeypatch.setenv("PATH", "")  # no claude CLI: falls back to the template
+    assert pipeline.refresh(inbox, force=True, out=out, story="claude")["story"].startswith("template (")
+    assert pipeline.refresh(inbox, force=True, out=out)["status"] == "refreshed"
+
+
+def test_auto_story():
+    from shealth.story import auto_story
+
+    def row(metric, label, a, b, d, verdict):
+        return {"metric": metric, "label": label, "A": {"mean": a}, "B": {"mean": b}, "delta": b - a,
+                "delta_pct": round((b - a) / a * 100, 1), "effect_size_d": d, "verdict": verdict}
+
+    payload = {"compare": {"a": "A", "b": "B", "metrics": [
+        row("steps", "Steps", 9000, 7200, -0.9, "large decline"),
+        row("sleep_h", "Sleep", 6.5, 6.6, 0.1, "no real difference"),
+        row("bedtime_h", "Bedtime", 24.5, 23.75, -0.6, "medium improvement"),
+    ]}, "trips": {"trips": [], "away_days": 0}}
+    s = auto_story(payload)
+    assert s["headline"] == "Steps: 20% lower in B than A."
+    assert [a["metric"] for a in s["actions"]] == ["steps", "bedtime_h"]  # no action on noise
+    assert s["actions"][0]["target"] == "9,000" and s["actions"][1]["target"] == "23:45"

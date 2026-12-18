@@ -19,5 +19,8 @@ A local MCP server that turns a Samsung Health export into trends, period compar
 ## Development
 
 - `uv run pytest` runs the pipeline test on a synthetic export.
+- `src/shealth/pipeline.py` (`shealth-refresh`, `scripts/refresh.sh`): newest export in `data/inbox` -> ingest -> dashboard + `brief.json` (+ video with `--video`), once or `--watch`. `story.py`: template story (0 tokens) or one small `claude -p` call on the brief.
+- `refresh_from_inbox` + the `health-checkin` skill: the scheduled (Claude Desktop) monthly or weekly check-in, one tool call. `--cadence weekly` / `weekly_trends`: last 7 days vs the 7 before, short report.
+- `hooks/`: the plugin's SessionStart hook. Silent unless a new export synced (starts a background refresh) or data is 30+ days old (one reminder a week).
 - `src/shealth/ingest.py`: export to DuckDB. `analytics.py`: queries. `server.py`: MCP tools. `dashboard.py` + `templates/dashboard.html`: the report. `video.py` + `templates/highlights.html`: the monthly video (`seek(t)` draws any frame; Playwright + ffmpeg export the MP4).
 - The plugin manifest is `.claude-plugin/plugin.json`; skills live in `skills/` (`.claude/skills` links there).
