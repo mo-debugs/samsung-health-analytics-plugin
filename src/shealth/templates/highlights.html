@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
-<meta name="claude:search" content="A half-minute animated recap of a month of Samsung Health data against the month before, styled like a 16-bit handheld role-playing game. Pixel landscapes, dialogue boxes and stat bars show steps, sleep, overnight heart rate and HRV, and three quests for next month, with optional voice narration. Also called a monthly wrap-up, retro health recap or highlights reel.">
+<meta name="claude:search" content="A half-minute animated recap of a month of Samsung Health data against the month before, styled like a 16-bit handheld role-playing game. Pixel landscapes, dialogue boxes and stat bars show steps, sleep, overnight heart rate and HRV, and three quests for next month. Silent, with no voice or music. Also called a monthly wrap-up, retro health recap or highlights reel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=block">
@@ -115,7 +115,6 @@ canvas.icon { image-rendering: pixelated; flex: none; }
 </div>
 <button id="start" type="button">PRESS START</button>
 <div id="controls"><button id="play" type="button">PAUSE</button><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position"><span id="clockTxt">0:00</span><button id="restart" type="button">RESTART</button></div>
-<audio id="voice" preload="auto"></audio>
 
 <script>
 {
@@ -131,7 +130,7 @@ const fmtInt = (v) => v == null ? "-" : Math.round(v).toLocaleString("en-US");
 const A = D.compare.a, B = D.compare.b;
 const M = Object.fromEntries(D.compare.metrics.map((m) => [m.metric, m]));
 const mean = (k, p) => M[k] && M[k][p] ? M[k][p].mean : null;
-const nar = D.narration || {}, cap = D.captions || {};
+const cap = D.captions || {};
 const PREV = D.prev.month_name.slice(0, 3).toUpperCase(), CUR = D.month.month_name.slice(0, 3).toUpperCase();
 
 function clock(h) { if (h == null) return "-"; const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; }
@@ -287,12 +286,12 @@ const SCENES = {
 };
 
 /* ------------------------------------------------------------ timeline */
-const timeline = [], timings = D.timings || {};
+const timeline = [];
 (D.scenes || Object.keys(SCENES)).forEach((name) => {
   const def = SCENES[name], root = $(`[data-scene="${name}"]`);
-  if (def && root) timeline.push({ name, root, mood: def.mood, dur: timings[name] || def.dur, seek: def.build(root), text: (cap[name] || nar[name] || "").toUpperCase() });
+  if (def && root) timeline.push({ name, root, mood: def.mood, dur: def.dur, seek: def.build(root), text: (cap[name] || "").toUpperCase() });
 });
-if (!D.timings) {   // without narration timings, scale the defaults to the requested length
+{   // scale the scene lengths to the requested duration
   const raw = timeline.reduce((s, x) => s + x.dur, 0), k = (D.duration_s || raw) / raw;
   timeline.forEach((x) => { x.dur *= k; });
 }
@@ -311,7 +310,7 @@ function seek(t) {
     if (on) { cur = x; x.seek(clamp((t - x.start) / x.dur)); }
   });
   world(t, cur.mood);
-  // the dialogue box types the scene's narration (the intro falls back to the headline)
+  // the dialogue box types the scene's caption (the intro falls back to the headline)
   const text = cur.text || (cur.name === "intro" ? headline : "");
   const shown = Math.floor(clamp((t - cur.start - 0.25) * 32, 0, text.length));
   $("#dlgText").textContent = text.slice(0, shown);
@@ -327,18 +326,12 @@ if (RENDER) document.documentElement.classList.add("render");
 function fit() { $("#stage").style.transform = `scale(${RENDER ? 1 : Math.min(innerWidth / 1080, innerHeight / 1920)})`; }
 addEventListener("resize", fit); fit();
 
-const voice = $("#voice");
-if (D.audio) voice.src = D.audio;
 let playing = false, pos = 0, last = null;
 const scrub = $("#scrub");
-function setPlaying(on) {
-  playing = on; $("#play").textContent = on ? "PAUSE" : "PLAY";
-  if (!D.audio) return;
-  if (on) { voice.currentTime = pos; voice.play().catch(() => {}); } else voice.pause();
-}
+function setPlaying(on) { playing = on; $("#play").textContent = on ? "PAUSE" : "PLAY"; }
 function tick(now) {
   if (playing) {
-    pos = D.audio && !voice.paused && !voice.ended ? voice.currentTime : pos + (last == null ? 0 : (now - last) / 1000);
+    pos += last == null ? 0 : (now - last) / 1000;
     if (pos >= DURATION) { pos = DURATION; setPlaying(false); }
   }
   last = now;
@@ -350,7 +343,7 @@ function tick(now) {
 $("#start").onclick = () => { $("#start").remove(); pos = 0; setPlaying(true); };
 $("#play").onclick = () => { if (pos >= DURATION) pos = 0; setPlaying(!playing); };
 $("#restart").onclick = () => { pos = 0; setPlaying(true); };
-scrub.oninput = () => { pos = scrub.value / 1000 * DURATION; if (D.audio) voice.currentTime = pos; };
+scrub.oninput = () => { pos = scrub.value / 1000 * DURATION; };
 addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); ($("#start") || $("#play")).click(); } });
 
 Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]).then(() => {
