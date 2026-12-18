@@ -16,6 +16,8 @@ HOME = Path(os.environ.get("SHEALTH_HOME", Path.home() / ".samsung-health")).exp
 DB_PATH = HOME / "health.duckdb"
 PERIODS_PATH = HOME / "periods.toml"
 AUTO_WINDOW_DAYS = 90
+# set by a weekly refresh: compare the last N days with the N before, ignoring periods.toml
+FORCE_WINDOW_DAYS: int | None = None
 
 # key -> (label, unit, sql expression over `daily`, which direction is "better")
 METRICS: dict[str, tuple[str, str, str, str]] = {
@@ -88,10 +90,10 @@ def parse_range(r: str, name: str) -> dict:
 
 def load_periods() -> list[dict]:
     """Periods from config/periods.toml, or by default the last 90 days vs the 90 days before."""
-    if PERIODS_PATH.exists():
+    if PERIODS_PATH.exists() and not FORCE_WINDOW_DAYS:
         return [_period(**p) for p in tomllib.loads(PERIODS_PATH.read_text()).get("period", [])]
     (last,) = connect().execute("select max(day) from daily").fetchone()
-    n = AUTO_WINDOW_DAYS
+    n = FORCE_WINDOW_DAYS or AUTO_WINDOW_DAYS
     return [
         _period(f"Previous {n} days", last - timedelta(2 * n - 1), last - timedelta(n)),
         _period(f"Last {n} days", last - timedelta(n - 1), last),
@@ -161,6 +163,30 @@ def monthly_trends(metrics: list[str] | None = None, start: str | None = None, e
     prev = None
     for r in rows:
         r["mom_pct"] = {k: (round((r[k] - prev[k]) / prev[k] * 100, 1) if prev and r[k] is not None and prev[k] else None) for k in keys}
+        prev = r
+    return rows
+
+
+def weekly_trends(metrics: list[str] | None = None, start: str | None = None, end: str | None = None, home_only: bool = False) -> list[dict]:
+    """Like monthly_trends, per ISO week (Monday start), with week-over-week change (wow_pct)."""
+    keys = _metric_keys(metrics)
+    con = connect()
+    cols = ", ".join(f"avg({METRICS[k][2]}) as {k}" for k in keys)
+    where = ["true"]
+    if start:
+        where.append(f"day >= date '{date.fromisoformat(start)}'")
+    if end:
+        where.append(f"day <= date '{date.fromisoformat(end)}'")
+    if home_only:
+        where.append("home")
+    rows = _rows(con, f"""
+        with {_period_cte(load_periods())}
+        select strftime(date_trunc('week', day), '%Y-%m-%d') as week_start, strftime(day, '%G-W%V') as week,
+               count(*) as days, sum(case when not home then 1 else 0 end) as travel_days, {cols}
+        from pd where {' and '.join(where)} group by 1, 2 order by 1""")
+    prev = None
+    for r in rows:
+        r["wow_pct"] = {k: (round((r[k] - prev[k]) / prev[k] * 100, 1) if prev and r[k] is not None and prev[k] else None) for k in keys}
         prev = r
     return rows
 

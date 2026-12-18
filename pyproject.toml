@@ -18,6 +18,7 @@ Repository = "https://github.com/mo-debugs/samsung-health-analytics-mcp"
 shealth-ingest = "shealth.ingest:main"
 shealth-mcp = "shealth.server:main"
 shealth-dashboard = "shealth.dashboard:main"
+shealth-refresh = "shealth.pipeline:main"
 
 [build-system]
 requires = ["hatchling"]

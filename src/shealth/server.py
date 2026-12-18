@@ -7,6 +7,7 @@ aggregates computed from it are returned to the model; the raw export never leav
 from __future__ import annotations
 
 import functools
+import json
 from pathlib import Path
 
 import duckdb
@@ -15,7 +16,10 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from . import analytics as an
 from . import dashboard
+from . import story as story_text
 from .ingest import ingest
+from . import pipeline
+from .pipeline import save_story
 
 mcp = MCPServer(
     "samsung-health",
@@ -104,6 +108,13 @@ def monthly_trends(metrics: list[str] | None = None, start: str | None = None, e
 
 
 @tool
+def weekly_trends(metrics: list[str] | None = None, start: str | None = None, end: str | None = None, home_only: bool = False) -> list[dict]:
+    """Weekly (Monday-start ISO week) averages per metric with week-over-week % change (wow_pct).
+    Use start to keep it short, e.g. the last 8 weeks."""
+    return an.weekly_trends(metrics, start, end, home_only)
+
+
+@tool
 def compare_periods(period_a: str | None = None, period_b: str | None = None, metrics: list[str] | None = None,
                     home_only: bool = True, a_range: str | None = None, b_range: str | None = None) -> dict:
     """Compare two periods. Either names from set_periods (defaults: the first two), or ad hoc ranges
@@ -170,9 +181,38 @@ def run_sql(query: str, limit: int = 200) -> list[dict]:
 # ---------------------------------------------------------------- dashboard
 
 @tool
+def refresh_from_inbox(cadence: str = "monthly", video: bool = True) -> dict:
+    """The scheduled check-in in one call: load the newest export from the inbox or data folder if it is new,
+    then rebuild the report (and the monthly video) with the zero-token template story. Returns only
+    status, file paths and the 3 biggest changes, so the check-in costs few tokens.
+    cadence: "monthly" (full report) or "weekly" (last 7 days vs the 7 before, short report)."""
+    if not an.DB_PATH.exists() and pipeline.find_newest(pipeline.default_inbox(), also=(an.HOME,)) is None:
+        return {"status": "no data", "next": "Tell the user how to export (health-setup skill) and where to put it."}
+    try:
+        res = pipeline.refresh(story="auto", video=video, cadence=cadence)
+    except FileNotFoundError:
+        res = {"status": "no export in inbox"}
+    if res["status"] != "refreshed":
+        return {**res, "data_until": str(an.overview()["span"]["last_day"]), "inbox": str(pipeline.default_inbox()),
+                "next": "If data_until is more than a week old, remind the user to export from Samsung Health."}
+    brief = json.loads(Path(res["highlights"]).read_text())
+    top = sorted((m for m in brief["metrics"].values() if m["d"] is not None and m["better"] != "neutral"),
+                 key=lambda m: abs(m["d"]), reverse=True)[:3]
+    return {k: res[k] for k in ("status", "last_day", "dashboard", "video") if k in res} | {
+        "periods": brief["periods"], "biggest_changes": top, "headline": brief["story"].get("headline")}
+
+
+@tool
 def dashboard_payload() -> dict:
     """Everything the dashboard renders, including precomputed `signals` and `trips`. Read this before writing the story."""
     return dashboard.build_payload()
+
+
+@tool
+def story_brief() -> dict:
+    """About 1 KB: each metric for both periods with % change, effect size and verdict, last month vs the
+    3 before, trips. Enough to write the dashboard story; prefer it to dashboard_payload to save tokens."""
+    return story_text.brief(dashboard.build_payload())
 
 
 @tool
@@ -189,6 +229,7 @@ def render_dashboard(actions: list[dict], headline: str | None = None, subtitle:
     Returns the file path; set return_html=True when the client cannot read local files (e.g. Claude Desktop)."""
     story = {"actions": actions, "headline": headline, "subtitle": subtitle, "callouts": callouts,
              "travel_note": travel_note, "trip_labels": trip_labels}
+    save_story(story)  # an unattended `shealth-refresh` keeps the plan on the page
     path = dashboard.render(dashboard.build_payload(story)).resolve()
     out = {"path": str(path)}
     if path.is_relative_to(Path.cwd()):
