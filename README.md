@@ -80,13 +80,24 @@ Install it as a Claude Code plugin instead (needs [uv](https://docs.astral.sh/uv
 
 Once a month you export from the phone. The plugin does the rest in the background: the month-over-month report, a short highlights video, and a highlights file. It spends no tokens unless you ask it to.
 
-Samsung Health has no cloud API, so the export itself still starts on the phone: Samsung Health > Settings > **Download personal data**.
+Samsung Health has no cloud API, so the export itself still starts on the phone: Samsung Health > Settings > **Download personal data**, then **Share** it to your cloud drive. That is the only manual step.
 
-1. **Let the export reach your computer on its own.** Sync the phone's `Download/Samsung Health` folder into the inbox with [Syncthing](https://syncthing.net/), or use Google Drive or Dropbox auto-upload with their desktop sync. The inbox is `~/.samsung-health/inbox` for the plugin (set `SHEALTH_INBOX` to use another folder) and `data/inbox/` in the dev container. A zip dropped straight into `~/.samsung-health/` or `data/` is picked up too.
+1. **The export reaches your computer on its own.** On first use, Claude calls `setup_inbox`. It finds the cloud drive already syncing on your computer and makes a `Samsung Health` folder in it, so you never type a path:
+
+   | Cloud drive | Folder it uses |
+   |---|---|
+   | Google Drive | `My Drive/Samsung Health` (Drive for desktop on macOS or Windows) |
+   | OneDrive | `OneDrive/Samsung Health` |
+   | Dropbox | `Dropbox/Samsung Health` |
+   | iCloud Drive | `iCloud Drive/Samsung Health` (Android has no iCloud Drive app: from a Samsung phone, email or Quick Share the export instead) |
+
+   On the phone, after the export finishes, tap **Share** and pick that drive and folder. Emailing it or Quick Sharing it to your computer works too: `~/Downloads` is checked, for Samsung exports only (zips named `samsunghealth_*`, or zips holding Samsung Health files, from the last 120 days). An older export never replaces newer data.
+
+   Without a cloud drive the inbox is `~/.samsung-health/inbox`. To pick another folder set `SHEALTH_INBOX`. Set `SHEALTH_SCAN_DOWNLOADS=0` to leave Downloads alone. The dev container uses `data/inbox/`, and a zip dropped straight into `~/.samsung-health/` or `data/` is picked up too.
 2. **Get a nudge on schedule.** Plugins can't send phone notifications, so the reminder comes from Claude. Ask Claude: "Set up my monthly health check-in" (or weekly). It creates a local [Claude Desktop scheduled task](https://code.claude.com/docs/en/desktop-scheduled-tasks) that runs the `health-checkin` skill: one `refresh_from_inbox` call, then a five-line summary, or a reminder to export if your data is old.
-3. **Or just open Claude Code.** At session start, the plugin's hook checks the inbox:
+3. **Or just open Claude Code.** At session start, the plugin's hook checks the inbox and Downloads:
    - **A new export has finished syncing:** it starts `shealth-refresh --story auto --video` in the background and tells Claude in one line.
-   - **Your data is more than 30 days old:** Claude reminds you to export, at most once a week.
+   - **Your data is more than 30 days old:** Claude reminds you to export, with the Share steps for your drive, at most once a week.
    - **Otherwise:** it prints nothing, so it adds no tokens to your session.
 
 Each refresh writes three files to `~/.samsung-health/`:
@@ -128,7 +139,8 @@ An export that was already loaded is skipped, and a file that is still syncing i
 
 | Tool | What it does |
 |---|---|
-| `ingest_export` | Load an export zip or folder (replaces the previous load) |
+| `setup_inbox` | Find the cloud drive, make its `Samsung Health` folder, return the phone steps |
+| `ingest_export` | Load an export zip or folder (replaces the previous load); with no path, the newest one in the inbox or Downloads |
 | `set_periods` | Save the two periods to compare |
 | `overview` | Date range and data coverage per metric |
 | `monthly_trends`, `weekly_trends` | Monthly or weekly averages with month-over-month or week-over-week change |
