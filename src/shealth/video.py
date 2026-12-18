@@ -121,6 +121,57 @@ def build_payload(month: str | None = None, story: dict | None = None) -> dict:
     }
 
 
+def _say_int(v: float) -> str:
+    return f"{round(v / 100) * 100:,}" if v >= 1000 else str(round(v))
+
+
+def auto_story(payload: dict) -> dict:
+    """A zero-token story from the numbers alone (no actions), for unattended monthly runs.
+    Claude's own story is better; this keeps the video useful when no session is involved."""
+    cmp, a, b = payload["compare"], payload["compare"]["a"], payload["compare"]["b"]
+    m = {r["metric"]: r for r in cmp["metrics"]}
+    prev, cur = payload["prev"]["month_name"], payload["month"]["month_name"]
+    cap, nar, heads = {}, {}, []
+
+    def moved(r):
+        return r.get("verdict") not in (None, "no real difference") and r["delta"] is not None
+
+    st = m.get("steps")
+    if st and st[b]["mean"] is not None:
+        if moved(st):
+            word = "rose" if st["delta"] > 0 else "fell"
+            cap["steps"] = f"Steps {word} {abs(st['delta_pct'])}% vs {prev}."
+            heads.append((abs(st["effect_size_d"]), f"Steps {word} {abs(st['delta_pct'])}%"))
+        else:
+            cap["steps"] = f"Steps held steady at {_say_int(st[b]['mean'])} a day."
+        nar["steps"] = f"About {_say_int(st[b]['mean'])} steps a day" + (f", {'up' if st['delta'] > 0 else 'down'} {round(abs(st['delta_pct']))} percent." if moved(st) else ", steady with " + prev + ".")
+        if payload.get("best_day"):
+            cap["steps"] += f" Best day: {payload['best_day']['steps']:,}."
+    sl = m.get("sleep_h")
+    if sl and sl[b]["mean"] is not None:
+        mins = round(sl["delta"] * 60) if sl["delta"] is not None else 0
+        if moved(sl):
+            word = "rose" if mins > 0 else "dipped"
+            cap["sleep"] = f"Sleep {word} {abs(mins)} minutes a night."
+            nar["sleep"] = f"Sleep {word} {abs(mins)} minutes a night."
+            heads.append((abs(sl["effect_size_d"]), f"Sleep {word} {abs(mins)} min"))
+        else:
+            cap["sleep"] = nar["sleep"] = "Sleep held steady."
+        if sl[b].get("n") and sl[b]["n"] < 20:
+            cap["sleep"] += f" {sl[b]['n']} nights recorded."
+    hv = m.get("sleeping_hrv")
+    if hv and hv[b]["mean"] is not None:
+        state = ("up" if hv["delta"] > 0 else "down") if moved(hv) else "steady"
+        cap["heart"] = f"Sleeping HRV {state} at {round(hv[b]['mean'])} ms."
+        nar["heart"] = f"Your overnight H R V was {state}, at {round(hv[b]['mean'])}."
+    heads.sort(reverse=True)
+    headline = f"{cur}: {heads[0][1]}." if heads else f"{cur}: a steady month."
+    cap["intro"] = f"{cur} vs {prev}. {heads[0][1] + '.' if heads else 'A steady month.'}"
+    nar["intro"] = f"{cur} versus {prev}. Here's your month."
+    cap["outro"] = nar["outro"] = "Game saved."
+    return {"headline": headline, "captions": cap, "narration": nar}
+
+
 def render_html(payload: dict, out: Path = HTML_OUT) -> Path:
     template = files("shealth").joinpath("templates/highlights.html").read_text()
     blob = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
@@ -177,7 +228,8 @@ def narrate(payload: dict, workdir: Path) -> Path | None:
                     raise RuntimeError("narration clips must be mono 16-bit at one sample rate")
                 audio, n = w.readframes(w.getnframes()), w.getnframes()
         lead = 0.3  # the dialogue box starts typing 0.25 s into a scene
-        dur = max(MIN_DUR[scene], (lead + n / (rate or 22050)) + 0.6) if n else MIN_DUR[scene]
+        floor = MIN_DUR[scene] * max(1.0, 30 / sum(MIN_DUR[x] for x in payload["scenes"]))  # stay at 30 s or more
+        dur = max(floor, (lead + n / (rate or 22050)) + 0.6) if n else floor
         timings[scene] = round(dur, 2)
         r = rate or 22050
         pad = int(dur * r) - int(lead * r) - n
@@ -234,6 +286,8 @@ def render_mp4(html_path: Path, out: Path = MP4_OUT, fps: int = 30, audio: Path 
 
 def render(payload: dict, html_out: Path = HTML_OUT, mp4_out: Path | None = MP4_OUT, fps: int = 30) -> dict:
     """Narrate (if a voice and lines are present), write the page, and optionally the MP4."""
+    if not payload.get("actions"):  # no quests written: skip that scene rather than show a placeholder
+        payload["scenes"] = [x for x in payload["scenes"] if x != "actions"]
     with tempfile.TemporaryDirectory() as tmp:
         track = narrate(payload, Path(tmp))
         out = {"html": render_html(payload, html_out), "narrated": track is not None,
@@ -252,12 +306,21 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("-o", "--out", type=Path, default=MP4_OUT)
     p.add_argument("--fps", type=int, default=30)
     p.add_argument("--no-mp4", action="store_true", help="only write the animated HTML page")
+    p.add_argument("--auto-story", action="store_true",
+                   help="fill any missing headline, captions and narration from the numbers (no Claude needed)")
     args = p.parse_args(argv)
     story = json.loads(args.story.read_text()) if args.story else {}
     if args.payload:
         payload = {**json.loads(args.payload.read_text()), **{k: v for k, v in story.items() if k in STORY_KEYS}}
     else:
         payload = build_payload(args.month, story)
+    if args.auto_story:
+        auto = auto_story(payload)
+        for k, v in auto.items():
+            if isinstance(v, dict):
+                payload[k] = {**v, **(payload.get(k) or {})}
+            else:
+                payload.setdefault(k, v) if payload.get(k) else payload.__setitem__(k, v)
     for k, v in render(payload, args.html, None if args.no_mp4 else args.out, args.fps).items():
         print(f"{k}: {v}")
 

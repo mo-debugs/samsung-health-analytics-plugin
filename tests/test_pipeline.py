@@ -102,3 +102,6 @@ def test_pipeline(export, monkeypatch, tmp_path):
     page = video.render_html(vp, tmp_path / "v.html").read_text()
     assert "<title>March 2025 highlights</title>" in page
     assert json.loads(page.split("const D = ", 1)[1].split(";\nconst $", 1)[0])["headline"] == "h"
+    auto = video.auto_story(vp)
+    assert auto["captions"]["steps"].startswith("Steps")
+    assert "narration" in auto and auto["headline"].startswith("March")
