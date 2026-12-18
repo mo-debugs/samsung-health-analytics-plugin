@@ -1,11 +1,11 @@
 plugins {
-    id("com.android.application") version "8.10.1"
+    id("com.android.application") version "8.12.0"
     kotlin("android") version "2.1.21"
 }
 
 android {
     namespace = "io.github.modebugs.healthstory"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.modebugs.healthstory"
