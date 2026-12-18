@@ -1,12 +1,12 @@
 {
   "name": "samsung-health-analytics",
-  "version": "0.1.0",
-  "description": "Drop your Samsung Health export into Claude: month-over-month trends, any two periods compared, trips detected from timezones, and a dashboard artifact. Local-first: your data stays on your machine.",
+  "version": "0.2.0",
+  "description": "Your Samsung Health export, analysed on your own computer: a monthly report against the month before, a 30-second highlights video, trends, period comparisons and trips. Export on the phone, share it to your cloud drive, and the report builds itself. Not affiliated with Samsung.",
   "author": {
     "name": "mo-debugs"
   },
-  "homepage": "https://github.com/mo-debugs/samsung-health-analytics-mcp",
-  "repository": "https://github.com/mo-debugs/samsung-health-analytics-mcp",
+  "homepage": "https://github.com/mo-debugs/samsung-health-analytics-plugin",
+  "repository": "https://github.com/mo-debugs/samsung-health-analytics-plugin",
   "license": "MIT",
   "keywords": [
     "samsung-health",
@@ -22,10 +22,12 @@
       "args": [
         "run",
         "--quiet",
+        "--frozen",
         "--directory",
         "${CLAUDE_PLUGIN_ROOT}",
         "shealth-mcp"
       ]
     }
-  }
+  },
+  "icon": ".claude-plugin/icon.png"
 }

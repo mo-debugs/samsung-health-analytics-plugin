@@ -16,7 +16,7 @@ dependencies = [
 video = ["playwright>=1.48", "imageio-ffmpeg>=0.5", "piper-tts>=1.2"]
 
 [project.urls]
-Repository = "https://github.com/mo-debugs/samsung-health-analytics-mcp"
+Repository = "https://github.com/mo-debugs/samsung-health-analytics-plugin"
 
 [project.scripts]
 shealth-ingest = "shealth.ingest:main"
