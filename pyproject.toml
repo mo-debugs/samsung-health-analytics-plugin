@@ -11,6 +11,10 @@ dependencies = [
     "mcp>=2.3,<3",
 ]
 
+[project.optional-dependencies]
+# MP4 export of the monthly highlights: headless Chromium, a bundled ffmpeg and a local Piper voice
+video = ["playwright>=1.48", "imageio-ffmpeg>=0.5", "piper-tts>=1.2"]
+
 [project.urls]
 Repository = "https://github.com/mo-debugs/samsung-health-analytics-mcp"
 
@@ -19,6 +23,7 @@ shealth-ingest = "shealth.ingest:main"
 shealth-mcp = "shealth.server:main"
 shealth-dashboard = "shealth.dashboard:main"
 shealth-refresh = "shealth.pipeline:main"
+shealth-video = "shealth.video:main"
 
 [build-system]
 requires = ["hatchling"]
