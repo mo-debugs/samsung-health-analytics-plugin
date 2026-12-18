@@ -117,4 +117,36 @@ def test_refresh_from_inbox(export, monkeypatch, tmp_path):
     assert "headline" not in payload  # month-specific text is not
 
     assert pipeline.refresh(inbox, out=out)["status"] == "unchanged"
+
+    # zero-token template story and the highlights brief for the video
+    auto = pipeline.refresh(inbox, force=True, out=out, story="auto")
+    assert auto["story"] == "template (0 tokens)"
+    payload = json.loads(out.read_text().split("const D = ", 1)[1].split(";\nconst NS", 1)[0])
+    assert payload["headline"] == "No real change between A and B."  # synthetic days have no variance
+    brief = json.loads((home / "brief.json").read_text())
+    assert brief["metrics"]["steps"]["delta_pct"] == 80.0 and len(json.dumps(brief)) < 4000
+
+    monkeypatch.setattr(pipeline, "render_video", lambda text: f"rendered with {len(text['actions'])} actions")
+    assert pipeline.refresh(inbox, force=True, out=out, video=True)["video"] == "rendered with 1 actions"
+
+    monkeypatch.setenv("PATH", "")  # no claude CLI: falls back to the template
+    assert pipeline.refresh(inbox, force=True, out=out, story="claude")["story"].startswith("template (")
     assert pipeline.refresh(inbox, force=True, out=out)["status"] == "refreshed"
+
+
+def test_auto_story():
+    from shealth.story import auto_story
+
+    def row(metric, label, a, b, d, verdict):
+        return {"metric": metric, "label": label, "A": {"mean": a}, "B": {"mean": b}, "delta": b - a,
+                "delta_pct": round((b - a) / a * 100, 1), "effect_size_d": d, "verdict": verdict}
+
+    payload = {"compare": {"a": "A", "b": "B", "metrics": [
+        row("steps", "Steps", 9000, 7200, -0.9, "large decline"),
+        row("sleep_h", "Sleep", 6.5, 6.6, 0.1, "no real difference"),
+        row("bedtime_h", "Bedtime", 24.5, 23.75, -0.6, "medium improvement"),
+    ]}, "trips": {"trips": [], "away_days": 0}}
+    s = auto_story(payload)
+    assert s["headline"] == "Steps: 20% lower in B than A."
+    assert [a["metric"] for a in s["actions"]] == ["steps", "bedtime_h"]  # no action on noise
+    assert s["actions"][0]["target"] == "9,000" and s["actions"][1]["target"] == "23:45"

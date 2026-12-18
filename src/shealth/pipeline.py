@@ -2,6 +2,7 @@
 
     shealth-refresh                 # newest export in the inbox -> ingest -> dashboard.html
     shealth-refresh --watch         # keep running, refresh whenever a new export lands
+    shealth-refresh --story auto --video   # unattended: template words, plus the highlights video
 
 The inbox is any folder an export can land in: `$SHEALTH_HOME/inbox` by default, or a
 Google Drive / Syncthing / Dropbox folder that mirrors the phone's `Download/Samsung Health`.
@@ -13,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -21,6 +23,7 @@ from pathlib import Path
 
 from . import analytics as an
 from . import dashboard
+from . import story as st
 from .ingest import ingest
 
 STATE = "last_ingest.json"
@@ -78,7 +81,27 @@ def save_story(story: dict, home: Path | None = None) -> None:
         (home / STORY).write_text(json.dumps({**keep, "written_at": datetime.now().isoformat(timespec="minutes")}, indent=2))
 
 
-def refresh(src: Path | None = None, force: bool = False, out: Path | None = None) -> dict:
+STORY_MODES = ("keep", "auto", "claude")
+
+
+def write_story(mode: str, payload: dict) -> tuple[dict, str]:
+    """keep: reuse the plan Claude last wrote (0 tokens). auto: template (0 tokens).
+    claude: one small headless call on the brief, falling back to the template if it fails."""
+    if mode == "keep":
+        kept = {k: v for k, v in (_read_json(an.HOME / STORY) or {}).items() if k in CARRY_OVER}
+        if kept:
+            return kept, "kept the plan Claude wrote last time; ask Claude to rewrite it"
+        mode = "auto"
+    if mode == "claude":
+        try:
+            return st.claude_story(payload), "written by Claude from a 1 KB brief"
+        except RuntimeError as e:
+            return st.auto_story(payload), f"template ({e})"
+    return st.auto_story(payload), "template (0 tokens)"
+
+
+def refresh(src: Path | None = None, force: bool = False, out: Path | None = None, story: str = "keep",
+            video: bool = False) -> dict:
     """Ingest the newest export under `src` (if it is new) and re-render the dashboard."""
     src = (src or default_inbox()).expanduser()
     export = find_newest(src)
@@ -92,10 +115,32 @@ def refresh(src: Path | None = None, force: bool = False, out: Path | None = Non
     result = ingest(export, an.DB_PATH)
     state_path.write_text(json.dumps(fp))
 
-    story = {k: v for k, v in (_read_json(an.HOME / STORY) or {}).items() if k in CARRY_OVER}
-    path = dashboard.render(dashboard.build_payload(story), out or dashboard.OUT)
-    return {"status": "refreshed", "export": str(export), **result, "dashboard": str(path),
-            "story": "carried over from the last run; ask Claude to rewrite it" if story else "none yet"}
+    payload = dashboard.build_payload()
+    text, how = write_story(story, payload)
+    payload.update({k: v for k, v in text.items() if k in dashboard.STORY_KEYS and v})
+    path = dashboard.render(payload, out or dashboard.OUT)
+    brief_path = an.HOME / "brief.json"  # highlights for the video and for Claude, without the full payload
+    brief_path.write_text(json.dumps({**st.brief(payload), "story": text}, indent=2))
+    out = {"status": "refreshed", "export": str(export), **result, "dashboard": str(path),
+           "highlights": str(brief_path), "story": how}
+    if video:
+        out["video"] = render_video(text)
+    return out
+
+
+def render_video(text: dict) -> str:
+    """Monthly highlights video (latest full month vs the one before) via `shealth-video`, if installed."""
+    exe = Path(sys.executable).with_name("shealth-video")
+    exe = str(exe) if exe.exists() else shutil.which("shealth-video")
+    if not exe:
+        return "skipped: install the video extra (uv sync --extra video) to get a video each month"
+    story_file = an.HOME / "video_story.json"
+    story_file.write_text(json.dumps({k: text[k] for k in ("actions", "trip_labels") if text.get(k)}))
+    done = subprocess.run([exe, "--auto-story", "--story", str(story_file)], capture_output=True, text=True,
+                          env={**os.environ, "SHEALTH_HOOK_OFF": "1"})
+    if done.returncode:
+        return f"failed: {(done.stderr or done.stdout).strip()[-300:]}"
+    return str(an.HOME / "highlights.mp4")
 
 
 def _wait_until_stable(p: Path, settle: float) -> None:
@@ -106,14 +151,14 @@ def _wait_until_stable(p: Path, settle: float) -> None:
         time.sleep(settle)
 
 
-def watch(src: Path, interval: float, settle: float, then: str | None) -> None:
+def watch(src: Path, interval: float, settle: float, then: str | None, story: str = "keep", video: bool = False) -> None:
     print(f"watching {src} every {interval:.0f}s (Ctrl+C to stop)", flush=True)
     while True:
         try:
             export = find_newest(src)
             if export is not None and _read_json(an.HOME / STATE) != _fingerprint(export):
                 _wait_until_stable(export, settle)
-                _report(refresh(src), then)
+                _report(refresh(src, story=story, video=video), then)
         except (FileNotFoundError, ValueError, OSError) as e:
             print(f"{datetime.now():%H:%M} skipped: {e}", file=sys.stderr, flush=True)
         time.sleep(interval)
@@ -123,7 +168,8 @@ def _report(result: dict, then: str | None) -> None:
     print(json.dumps(result, indent=2), flush=True)
     if then and result["status"] == "refreshed":
         # e.g. publish the dashboard, render a video, or `claude -p "refresh my health dashboard"`
-        subprocess.run(then, shell=True, check=False, env={**os.environ, "SHEALTH_DASHBOARD": result["dashboard"]})
+        subprocess.run(then, shell=True, check=False,
+                       env={**os.environ, "SHEALTH_DASHBOARD": result["dashboard"], "SHEALTH_HIGHLIGHTS": result["highlights"]})
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -133,16 +179,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--interval", type=float, default=60, help="seconds between checks in --watch mode")
     p.add_argument("--settle", type=float, default=10, help="seconds a new export must stay unchanged before ingesting")
     p.add_argument("--force", action="store_true", help="ingest even if this export was already loaded")
-    p.add_argument("--then", help="shell command to run after each refresh ($SHEALTH_DASHBOARD holds the HTML path)")
+    p.add_argument("--story", choices=STORY_MODES, default=os.environ.get("SHEALTH_STORY", "keep"),
+                   help="dashboard words: keep the last plan Claude wrote, auto (template, 0 tokens), or claude (one small call)")
+    p.add_argument("--video", action="store_true", help="also render the monthly highlights video (needs the video extra)")
+    p.add_argument("--then", help="shell command to run after each refresh ($SHEALTH_DASHBOARD and $SHEALTH_HIGHLIGHTS hold the output paths)")
     args = p.parse_args(argv)
     src = (args.source or default_inbox()).expanduser()
     if args.source is None:
         src.mkdir(parents=True, exist_ok=True)  # first run: create the inbox to drop exports into
     try:
         if args.watch:
-            watch(src, args.interval, args.settle, args.then)
+            watch(src, args.interval, args.settle, args.then, args.story, args.video)
         else:
-            _report(refresh(src, args.force), args.then)
+            _report(refresh(src, args.force, story=args.story, video=args.video), args.then)
     except (FileNotFoundError, ValueError) as e:
         sys.exit(f"error: {e}")
     except KeyboardInterrupt:

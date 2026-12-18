@@ -15,6 +15,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from . import analytics as an
 from . import dashboard
+from . import story as story_text
 from .ingest import ingest
 from .pipeline import save_story
 
@@ -174,6 +175,13 @@ def run_sql(query: str, limit: int = 200) -> list[dict]:
 def dashboard_payload() -> dict:
     """Everything the dashboard renders, including precomputed `signals` and `trips`. Read this before writing the story."""
     return dashboard.build_payload()
+
+
+@tool
+def story_brief() -> dict:
+    """About 1 KB: each metric for both periods with % change, effect size and verdict, last month vs the
+    3 before, trips. Enough to write the dashboard story; prefer it to dashboard_payload to save tokens."""
+    return story_text.brief(dashboard.build_payload())
 
 
 @tool

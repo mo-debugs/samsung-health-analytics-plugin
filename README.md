@@ -65,7 +65,7 @@ You need [Docker](https://www.docker.com/) and [Claude Code](https://claude.com/
    - "Show my unusual days for resting heart rate."
    - "How did my last trip affect my sleep?"
 
-Refresh monthly: download a new export and say "Here is my new export, refresh my dashboard." To skip the copying, see [Automatic refresh](#automatic-refresh).
+Refresh monthly: download a new export and say "Here is my new export, refresh my dashboard." To skip the copying and get the report and video every month on their own, see [Monthly autopilot](#monthly-autopilot).
 
 ### Without Docker
 
@@ -75,21 +75,48 @@ Install it as a Claude Code plugin instead (needs [uv](https://docs.astral.sh/uv
 /plugin install samsung-health-analytics --marketplace mo-debugs/samsung-health-analytics-mcp
 ```
 
-## Automatic refresh
+## Monthly autopilot
 
-Samsung Health has no cloud API, so the export still starts on the phone. Everything after that can run on its own:
+Once a month you export from the phone. The plugin does the rest in the background: the month-over-month report, a short highlights video, and a highlights file. It spends no tokens unless you ask it to.
 
-1. **Get exports to your computer without copying.** Sync the phone's `Download/Samsung Health` folder into `data/inbox/` in this repo with [Syncthing](https://syncthing.net/), or with Google Drive / Dropbox auto-upload plus their desktop sync. Anything that drops a zip or export folder into `data/inbox/` works.
-2. **Refresh in one command.**
-   ```sh
-   scripts/refresh.sh            # newest export in data/inbox -> database -> data/dashboard.html
-   scripts/refresh.sh --watch    # keep running; refresh whenever a new export finishes syncing
-   ```
-   Without Docker: `uv run shealth-refresh [--watch]` (the inbox is `~/.samsung-health/inbox`, or set `SHEALTH_INBOX`).
+Samsung Health has no cloud API, so the export itself still starts on the phone: Samsung Health > Settings > **Download personal data**.
 
-An export that was already loaded is skipped, and a file still being synced is left alone until its size stops changing. The three actions Claude last wrote stay on the page; the headline is dropped because it described the previous month. Ask Claude to "refresh my health dashboard" to rewrite the story.
+1. **Let the export reach your computer on its own.** Sync the phone's `Download/Samsung Health` folder into the inbox with [Syncthing](https://syncthing.net/), or use Google Drive or Dropbox auto-upload with their desktop sync. The inbox is `~/.samsung-health/inbox` for the plugin (set `SHEALTH_INBOX` to use another folder) and `data/inbox/` in the dev container.
+2. **That's it.** When you start Claude Code, the plugin's session hook checks the inbox:
+   - **A new export has finished syncing:** it starts `shealth-refresh --story auto --video` in the background and tells Claude in one line.
+   - **Your data is more than 30 days old:** Claude reminds you to export, at most once a week.
+   - **Otherwise:** it prints nothing, so it adds no tokens to your session.
 
-`--then "<command>"` runs a command after each refresh, with `$SHEALTH_DASHBOARD` set to the HTML path, for example `--then 'claude -p "Refresh my health dashboard and publish it"'`.
+Each refresh writes three files to `~/.samsung-health/`:
+
+| File | What it is |
+|---|---|
+| `dashboard.html` | The report: latest periods side by side, month-by-month trends, trips, three actions |
+| `brief.json` | The highlights: every metric for both periods with % change and effect size, last month vs the 3 before, trips, and the story text |
+| `highlights.mp4` | A 30-second video of the latest full month against the month before (needs `uv sync --extra video`; skipped otherwise) |
+
+### Keeping it cheap
+
+All numbers are computed locally in Python. Words are the only thing a model could write, and you choose how:
+
+| `--story` | Who writes the headline and actions | Tokens |
+|---|---|---|
+| `auto` (hook default) | A template built from the biggest changes | 0 |
+| `keep` | The plan Claude last wrote in a conversation; the headline is dropped because it described an earlier month | 0 |
+| `claude` | One headless `claude -p` call on Haiku that sees only `brief.json` (about 1 KB), with no tools, MCP servers or skills loaded. Falls back to `auto` if it fails | a few thousand |
+
+Set `SHEALTH_STORY=claude` to make the hook use it. In a conversation, Claude reads `story_brief` (about 1 KB) instead of the full `dashboard_payload`.
+
+### Run it yourself
+
+```sh
+uv run shealth-refresh                           # newest export in the inbox -> report + highlights
+uv run shealth-refresh --story auto --video      # what the hook runs
+uv run shealth-refresh --watch                   # keep running; refresh whenever an export finishes syncing
+scripts/refresh.sh [same options]                # the same, inside the dev container
+```
+
+An export that was already loaded is skipped, and a file that is still syncing is left alone until it stops changing. `--then "<command>"` runs a command after each refresh with `$SHEALTH_DASHBOARD` and `$SHEALTH_HIGHLIGHTS` set to the output paths.
 
 ## MCP tools
 
@@ -107,6 +134,7 @@ An export that was already loaded is skipped, and a file still being synced is l
 | `detect_locations` | Timeline of timezone runs, to spot moves |
 | `workouts` | Exercise sessions by month and type |
 | `schema`, `run_sql` | Read-only SQL for anything else |
+| `story_brief` | About 1 KB of highlights: enough to write the story on few tokens |
 | `dashboard_payload`, `render_dashboard` | Data for the report, and the rendered HTML |
 
 ## Notes and limits
@@ -117,6 +145,10 @@ An export that was already loaded is skipped, and a file still being synced is l
 - Samsung changes its export format between app versions. The ingester reads columns by name and skips files it cannot find. If something breaks, open an issue with the file name (never your data).
 - This is wellness data, not medical advice.
 
+## Security
+
+Changes reach `main` only through a pull request approved by the maintainer (see [SECURITY.md](SECURITY.md) and `.github/CODEOWNERS`). Report vulnerabilities privately under **Security > Report a vulnerability**, never in a public issue, and never attach your health data.
+
 ## Development
 
 ```sh
@@ -124,6 +156,7 @@ uv sync
 uv run pytest                                     # pipeline test on a synthetic export
 uv run shealth-ingest path/to/export.zip          # CLI ingest
 uv run shealth-dashboard --story story.json       # render the dashboard without Claude
+uv run shealth-refresh --story auto                # ingest the newest inbox export and render, 0 tokens
 ```
 
 ## Credits

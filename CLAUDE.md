@@ -18,6 +18,7 @@ A local MCP server that turns a Samsung Health export into trends, period compar
 ## Development
 
 - `uv run pytest` runs the pipeline test on a synthetic export.
-- `src/shealth/pipeline.py` (`shealth-refresh`, `scripts/refresh.sh`): newest export in `data/inbox` -> ingest -> dashboard, once or `--watch`.
+- `src/shealth/pipeline.py` (`shealth-refresh`, `scripts/refresh.sh`): newest export in `data/inbox` -> ingest -> dashboard + `brief.json` (+ video with `--video`), once or `--watch`. `story.py`: template story (0 tokens) or one small `claude -p` call on the brief.
+- `hooks/`: the plugin's SessionStart hook. Silent unless a new export synced (starts a background refresh) or data is 30+ days old (one reminder a week).
 - `src/shealth/ingest.py`: export to DuckDB. `analytics.py`: queries. `server.py`: MCP tools. `dashboard.py` + `templates/dashboard.html`: the report.
 - The plugin manifest is `.claude-plugin/plugin.json`; skills live in `skills/` (`.claude/skills` links there).

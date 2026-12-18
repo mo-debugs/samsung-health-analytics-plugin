@@ -1,0 +1,17 @@
+{
+  "description": "Monthly Samsung Health check: refresh in the background when a new export has synced, remind once a month when the data is stale. Prints nothing (costs no tokens) otherwise.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/monthly_check.py\" || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
