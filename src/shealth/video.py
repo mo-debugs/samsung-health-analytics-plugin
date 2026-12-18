@@ -126,7 +126,7 @@ def _say_int(v: float) -> str:
 
 
 def auto_story(payload: dict) -> dict:
-    """A zero-token story from the numbers alone (no actions), for unattended monthly runs.
+    """A zero-token story from the numbers alone (with simple quests), for unattended monthly runs.
     Claude's own story is better; this keeps the video useful when no session is involved."""
     cmp, a, b = payload["compare"], payload["compare"]["a"], payload["compare"]["b"]
     m = {r["metric"]: r for r in cmp["metrics"]}
@@ -164,12 +164,31 @@ def auto_story(payload: dict) -> dict:
         state = ("up" if hv["delta"] > 0 else "down") if moved(hv) else "steady"
         cap["heart"] = f"Sleeping HRV {state} at {round(hv[b]['mean'])} ms."
         nar["heart"] = f"Your overnight H R V was {state}, at {round(hv[b]['mean'])}."
+    acts = []
+    if st and st[b]["mean"] is not None:
+        if moved(st) and st["delta"] < 0:
+            acts.append({"title": "Win back your steps", "target": f"{round(st[a]['mean']):,} a day (now {round(st[b]['mean']):,})"})
+        else:
+            acts.append({"title": "Keep your steps up", "target": f"{round(st[b]['mean']):,}+ a day"})
+    if sl and sl[b]["mean"] is not None:
+        hm = lambda h: f"{int(round(h * 60)) // 60}h {int(round(h * 60)) % 60:02d}m"
+        if moved(sl) and sl["delta"] < 0:
+            acts.append({"title": "Win back your sleep", "target": f"{hm(sl[a]['mean'])} a night (now {hm(sl[b]['mean'])})"})
+        else:
+            acts.append({"title": "Protect your sleep", "target": f"{hm(sl[b]['mean'])}+ a night"})
+        if sl[b].get("n") and sl[b]["n"] < 20:
+            acts.append({"title": "Wear the watch to bed", "target": f"25+ nights recorded (now {sl[b]['n']})"})
+    bt = m.get("bedtime_h")
+    if len(acts) < 3 and bt and bt[b]["mean"] is not None:
+        acts.append({"title": "Keep a steady bedtime", "target": f"Lights out by {an.fmt_clock(bt[b]['mean'])}"})
     heads.sort(reverse=True)
     headline = f"{cur}: {heads[0][1]}." if heads else f"{cur}: a steady month."
     cap["intro"] = f"{cur} vs {prev}. {heads[0][1] + '.' if heads else 'A steady month.'}"
     nar["intro"] = f"{cur} versus {prev}. Here's your month."
     cap["outro"] = nar["outro"] = "Game saved."
-    return {"headline": headline, "captions": cap, "narration": nar}
+    if acts:
+        cap["actions"] = nar["actions"] = f"{len(acts[:3])} quests for next month."
+    return {"headline": headline, "captions": cap, "narration": nar, "actions": acts[:3]}
 
 
 def render_html(payload: dict, out: Path = HTML_OUT) -> Path:
@@ -319,8 +338,8 @@ def main(argv: list[str] | None = None) -> None:
         for k, v in auto.items():
             if isinstance(v, dict):
                 payload[k] = {**v, **(payload.get(k) or {})}
-            else:
-                payload.setdefault(k, v) if payload.get(k) else payload.__setitem__(k, v)
+            elif not payload.get(k):
+                payload[k] = v
     for k, v in render(payload, args.html, None if args.no_mp4 else args.out, args.fps).items():
         print(f"{k}: {v}")
 

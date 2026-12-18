@@ -166,7 +166,7 @@ uv run playwright install chromium
 uv run shealth-video --story story.json          # or --no-mp4 for the page only; --month 2026-11
 ```
 
-With [Monthly autopilot](#monthly-autopilot), `shealth-refresh --video` renders it after each refresh with `--auto-story`: the dialogue and narration come from the numbers, no Claude session needed.
+With [Monthly autopilot](#monthly-autopilot), `shealth-refresh --video` renders it after each refresh with `--auto-story`: the dialogue, narration and three month-over-month quests come from the numbers, no Claude session needed.
 
 ## Notes and limits
 
