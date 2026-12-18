@@ -1,5 +1,2 @@
-plugins {
-    kotlin("jvm") version "2.1.21" apply false
-    kotlin("android") version "2.1.21" apply false
-    kotlin("plugin.serialization") version "2.1.21" apply false
-}
+// Plugin versions live in each module, not here: the app module's Android plugin is only
+// resolved where an Android SDK exists, and the Kotlin plugin must load beside it.
