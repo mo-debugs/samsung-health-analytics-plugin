@@ -156,7 +156,8 @@ def render_video(text: dict) -> str:
     if not exe:
         return "skipped: install the video extra (uv sync --extra video) to get a video each month"
     story_file = an.HOME / "video_story.json"
-    story_file.write_text(json.dumps({k: text[k] for k in ("actions", "trip_labels") if text.get(k)}))
+    # the dashboard's actions compare its own periods; the video writes month-vs-month quests itself
+    story_file.write_text(json.dumps({k: text[k] for k in ("trip_labels",) if text.get(k)}))
     done = subprocess.run([exe, "--auto-story", "--story", str(story_file)], capture_output=True, text=True,
                           env={**os.environ, "SHEALTH_HOOK_OFF": "1"})
     if done.returncode:

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<meta name="claude:search" content="A half-minute animated recap of a month of Samsung Health data against the month before, styled like a 16-bit handheld role-playing game. Pixel landscapes, dialogue boxes and stat bars show steps, sleep, overnight heart rate and HRV, and three quests for next month, with optional voice narration. Also called a monthly wrap-up, retro health recap or highlights reel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=block">
+<style>
+/* A 1080x1920 stage that plays like a video, drawn like a 16-bit handheld RPG.
+   Every frame is a pure function of time, seek(t): no CSS transitions or animations,
+   so the MP4 export and the browser show the same frames. */
+:root {
+  --ink: #1a1c2c; --paper: #f4f4e8; --shade: #c2c3c7;
+  --sky: #41a6f6; --grass: #38b764;
+  --prev: #8b9bb4; --cur: #38b764; --good: #2a9d56; --bad: #e43b44;
+  --px: "Press Start 2P", ui-monospace, monospace;
+  --vt: "VT323", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+body { display: grid; place-items: center; font-family: var(--vt); color: var(--ink); }
+#stage { width: 1080px; height: 1920px; position: relative; overflow: hidden; background: var(--sky); transform-origin: center; flex: none; }
+#world { position: absolute; inset: 0; width: 1080px; height: 1920px; image-rendering: pixelated; }
+#hud { position: absolute; left: 60px; right: 60px; top: 60px; display: flex; justify-content: space-between; font: 30px/1 var(--px); color: #fff; text-shadow: 4px 4px 0 var(--ink); }
+.scene { position: absolute; inset: 0; padding: 170px 60px 0; display: none; flex-direction: column; gap: 34px; }
+.box { background: var(--paper); border: 8px solid var(--ink); box-shadow: inset 0 0 0 6px var(--paper), inset 0 0 0 10px var(--shade), 10px 10px 0 rgba(26, 28, 44, .45); padding: 40px 44px; }
+.title { font: 54px/1.25 var(--px); color: #fff; text-shadow: 6px 6px 0 var(--ink); margin: 0; }
+.title.big { font-size: 92px; line-height: 1.12; }
+.label { font: 28px/1.3 var(--px); }
+.vt { font: 52px/1.05 var(--vt); }
+.huge { font: 104px/1 var(--px); letter-spacing: -2px; }
+.row { display: flex; align-items: center; gap: 30px; }
+canvas.icon { image-rendering: pixelated; flex: none; }
+.bars { display: grid; gap: 22px; margin-top: 30px; }
+.bar { display: grid; grid-template-columns: 120px 1fr 250px; align-items: center; gap: 20px; }
+.bar .k { font: 28px/1 var(--px); }
+.bar .v { font: 56px/1 var(--vt); text-align: right; }
+.meter { height: 44px; border: 6px solid var(--ink); background: var(--shade); position: relative; }
+.meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background-image: repeating-linear-gradient(90deg, currentColor 0 26px, transparent 26px 32px); }
+.tag { display: inline-block; font: 26px/1 var(--px); padding: 12px 16px; border: 6px solid currentColor; background: var(--paper); }
+.good { color: var(--good); } .bad { color: var(--bad); } .same { color: #5d6b84; }
+.stat { display: grid; grid-template-columns: auto 1fr auto; gap: 26px; align-items: center; padding: 26px 0; border-bottom: 6px dotted var(--shade); }
+.stat:last-child { border-bottom: 0; }
+.stat .n { font: 28px/1.3 var(--px); }
+.stat .s { font: 44px/1 var(--vt); color: #5d6b84; margin-top: 8px; }
+.stat .v { font: 64px/1 var(--px); text-align: right; }
+.quest { display: grid; grid-template-columns: 64px 1fr; gap: 26px; align-items: start; padding: 24px 0; border-bottom: 6px dotted var(--shade); }
+.quest:last-child { border-bottom: 0; }
+.quest .chk { width: 56px; height: 56px; border: 6px solid var(--ink); margin-top: 4px; }
+.quest h3 { font: 30px/1.35 var(--px); margin: 0 0 12px; }
+.quest p { font: 46px/1 var(--vt); margin: 0; color: #3f4a62; }
+#dialog { position: absolute; left: 60px; right: 60px; bottom: 90px; min-height: 300px; font: 62px/1.1 var(--vt); }
+#dialog .who { position: absolute; top: -34px; left: 36px; background: var(--ink); color: var(--paper); font: 24px/1 var(--px); padding: 14px 18px; }
+#dialog .more { position: absolute; right: 34px; bottom: 22px; font: 30px/1 var(--px); }
+#controls { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; background: var(--paper); border: 4px solid var(--ink); padding: 6px 12px; font: 12px/1 var(--px); }
+#controls button { background: var(--ink); color: var(--paper); border: 0; font: 12px/1 var(--px); cursor: pointer; padding: 10px 12px; }
+#controls input { width: 200px; accent-color: var(--grass); }
+#start { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(26, 28, 44, .55); border: 0; cursor: pointer; font: 20px/1.6 var(--px); color: #fff; text-shadow: 3px 3px 0 var(--ink); }
+.render #controls, .render #start { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="world" width="180" height="320"></canvas>
+  <div id="hud"><span id="hudL"></span><span>QUEST LOG</span></div>
+
+  <section class="scene" data-scene="intro">
+    <div class="row" style="margin-top:120px"><canvas class="icon" data-icon="star"></canvas><span class="label" style="color:#fff;text-shadow:4px 4px 0 var(--ink)">MONTHLY RECAP</span></div>
+    <h1 class="title big" id="introMonth"></h1>
+    <p class="title" id="introVs" style="font-size:40px"></p>
+  </section>
+
+  <section class="scene" data-scene="steps">
+    <div class="row"><canvas class="icon" data-icon="shoe"></canvas><h2 class="title">STEPS</h2></div>
+    <div class="box">
+      <div class="label">PER DAY</div>
+      <div class="huge" id="stepsBig" style="margin:22px 0 22px"></div>
+      <span class="tag" id="stepsTag"></span>
+      <div class="bars" id="stepsBars"></div>
+    </div>
+    <div class="box row" id="stepsBest" style="padding:30px 40px"><canvas class="icon" data-icon="trophy"></canvas><div><div class="label">BEST DAY</div><div class="vt" id="stepsBestTxt" style="margin-top:10px"></div></div></div>
+  </section>
+
+  <section class="scene" data-scene="sleep">
+    <div class="row"><canvas class="icon" data-icon="moon"></canvas><h2 class="title">SLEEP</h2></div>
+    <div class="box">
+      <div class="label">PER NIGHT</div>
+      <div class="huge" id="sleepBig" style="margin:22px 0 22px"></div>
+      <span class="tag" id="sleepTag"></span>
+      <div class="bars" id="sleepBars"></div>
+    </div>
+    <div class="box" id="sleepMore" style="padding:30px 40px"></div>
+  </section>
+
+  <section class="scene" data-scene="heart">
+    <div class="row"><canvas class="icon" data-icon="heart"></canvas><h2 class="title">RECOVERY</h2></div>
+    <div class="box" id="heartStats" style="padding:20px 44px"></div>
+  </section>
+
+  <section class="scene" data-scene="actions">
+    <div class="row"><canvas class="icon" data-icon="flag"></canvas><h2 class="title" id="questTitle"></h2></div>
+    <div class="box" id="questList" style="padding:20px 44px"></div>
+  </section>
+
+  <section class="scene" data-scene="outro">
+    <div class="row" style="margin-top:160px"><canvas class="icon" data-icon="save"></canvas><span class="label" style="color:#fff;text-shadow:4px 4px 0 var(--ink)">GAME SAVED</span></div>
+    <h1 class="title big" id="outroTitle" style="font-size:72px"></h1>
+    <p class="title" id="outroNote" style="font-size:24px;line-height:1.7;margin-top:20px">MADE ON YOUR OWN DEVICE FROM YOUR SAMSUNG HEALTH EXPORT. WELLNESS PATTERNS, NOT MEDICAL ADVICE.</p>
+  </section>
+
+  <div class="box" id="dialog"><span class="who">LOG</span><span id="dlgText"></span><span class="more">&#9660;</span></div>
+</div>
+<button id="start" type="button">PRESS START</button>
+<div id="controls"><button id="play" type="button">PAUSE</button><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position"><span id="clockTxt">0:00</span><button id="restart" type="button">RESTART</button></div>
+<audio id="voice" preload="auto"></audio>
+
+<script>
+{
+const D = /*__PAYLOAD__*/null;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (p, a, b) => clamp((p - a) / (b - a));
+const step = (x, n = 6) => Math.floor(clamp(x) * n) / n;     // stepped easing: motion in pixel-art jumps
+const fmtInt = (v) => v == null ? "-" : Math.round(v).toLocaleString("en-US");
+
+const A = D.compare.a, B = D.compare.b;
+const M = Object.fromEntries(D.compare.metrics.map((m) => [m.metric, m]));
+const mean = (k, p) => M[k] && M[k][p] ? M[k][p].mean : null;
+const nar = D.narration || {}, cap = D.captions || {};
+const PREV = D.prev.month_name.slice(0, 3).toUpperCase(), CUR = D.month.month_name.slice(0, 3).toUpperCase();
+
+function clock(h) { if (h == null) return "-"; const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; }
+function hm(h) { if (h == null) return "-"; const m = Math.round(h * 60); return `${Math.floor(m / 60)}H ${String(m % 60).padStart(2, "0")}M`; }
+function fmt(k, v) { return v == null ? "-" : k === "sleep_h" ? hm(v) : (k === "bedtime_h" || k === "wake_h") ? clock(v) : k === "sleep_segments" ? v.toFixed(1) : fmtInt(v); }
+function status(m) {
+  if (!m || m.delta == null || !m.verdict) return "same";
+  return m.verdict.endsWith("improvement") ? "good" : m.verdict.endsWith("decline") ? "bad" : "same";
+}
+function deltaText(m) {
+  if (!m || m.delta == null) return "NO DATA";
+  if (m.metric === "bedtime_h" || m.metric === "wake_h") { const n = Math.round(m.delta * 60); return n === 0 ? "SAME TIME" : `${Math.abs(n)} MIN ${n > 0 ? "LATER" : "EARLIER"}`; }
+  if (m.metric === "sleep_h") { const n = Math.round(m.delta * 60); return `${n > 0 ? "+" : n < 0 ? "-" : ""}${Math.abs(n)} MIN`; }
+  if (m.delta_pct == null) return "-";
+  return `${m.delta_pct > 0 ? "+" : ""}${m.delta_pct}%`;
+}
+const arrow = (m) => !m || m.delta == null || Math.abs(m.delta_pct ?? 0) < 0.5 ? "=" : m.delta > 0 ? "\u25B2" : "\u25BC";
+function pop(node, p, at, dur = 0.08) {   // pixel pop-in: hidden, then hard steps
+  const x = seg(p, at, at + dur);
+  node.style.visibility = x > 0 ? "visible" : "hidden";
+  node.style.transform = `translateY(${(1 - step(x, 3)) * 24}px)`;
+}
+
+/* ------------------------------------------------------------ pixel icons (12x12, objects only) */
+const PAL = { K: "#1a1c2c", W: "#f4f4e8", R: "#e43b44", Y: "#f7d046", B: "#3b5dc9" };
+const ICONS = {
+  shoe: ["............", "....KKKK....", "...KWWWWK...", "...KWBBWK...", "...KWWWWKK..", "..KWWBWWWWK.", ".KWWWWWWWWWK", ".KRRRRRRRRRK", ".KKKKKKKKKKK", "............", "............", "............"],
+  moon: ["....KKKK....", "..KKYYYYK...", ".KYYYYKK....", ".KYYYK......", "KYYYYK......", "KYYYYK......", "KYYYYK......", "KYYYYYK.....", ".KYYYYYKKKK.", ".KYYYYYYYYYK", "..KKYYYYYKK.", "....KKKKK..."],
+  heart: ["............", ".KKK...KKK..", "KRRRK.KRRRK.", "KRWRRKRRRRK.", "KRRRRRRRRRK.", "KRRRRRRRRRK.", ".KRRRRRRRK..", "..KRRRRRK...", "...KRRRK....", "....KRK.....", ".....K......", "............"],
+  star: [".....KK.....", "....KYYK....", "....KYYK....", "KKKKKYYKKKKK", "KYYYYYYYYYYK", ".KYYYYYYYYK.", "..KYYYYYYK..", "..KYYYYYYK..", ".KYYYKKYYYK.", ".KYYK..KYYK.", "KYKK....KKYK", "KK........KK"],
+  trophy: ["KKKKKKKKKKKK", "KYYYYYYYYYYK", "KYKYYYYYYKYK", "KYKYYYYYYKYK", ".KKYYYYYYKK.", "..KYYYYYYK..", "...KYYYYK...", "....KYYK....", "....KYYK....", "...KKYYKK...", "..KYYYYYYK..", "..KKKKKKKK.."],
+  flag: ["KK..........", "KRKKKK......", "KRRRRRKKK...", "KRRRRRRRRK..", "KRRRRRRRRK..", "KRRRRRKKK...", "KRKKKK......", "KK..........", "KK..........", "KK..........", "KK..........", "KK.........."],
+  save: ["KKKKKKKKKKK.", "KBBKWWWKBBK.", "KBBKWWWKBBKK", "KBBKKKKKBBBK", "KBBBBBBBBBBK", "KBKKKKKKKKBK", "KBKWWWWWWKBK", "KBKWKKKKWKBK", "KBKWWWWWWKBK", "KBKWKKKKWKBK", "KBKWWWWWWKBK", "KKKKKKKKKKKK"],
+};
+function drawIcon(cv, name, scale = 8) {
+  const map = ICONS[name]; cv.width = cv.height = 12 * scale;
+  const g = cv.getContext("2d");
+  map.forEach((row, y) => [...row].forEach((c, x) => { if (PAL[c]) { g.fillStyle = PAL[c]; g.fillRect(x * scale, y * scale, scale, scale); } }));
+}
+$$("canvas.icon").forEach((c) => drawIcon(c, c.dataset.icon));
+
+/* ------------------------------------------------------------ the world: a 180x320 pixel landscape */
+const W = $("#world").getContext("2d");
+const SKIES = { day: ["#41a6f6", "#73eff7"], night: ["#1a1c2c", "#29366f"], dusk: ["#5d275d", "#ef7d57"] };
+function rand(i) { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); }
+function world(t, mood) {
+  const night = mood === "night", [top, low] = SKIES[mood] || SKIES.day;
+  W.fillStyle = top; W.fillRect(0, 0, 180, 110);
+  W.fillStyle = low; W.fillRect(0, 110, 180, 110);
+  W.fillStyle = mood === "day" ? "#94e0f7" : night ? "#3b5dc9" : "#b13e53"; W.fillRect(0, 160, 180, 60);
+  if (night) {
+    for (let i = 0; i < 40; i++) { if (rand(i + Math.floor(t * 2)) > 0.15) { W.fillStyle = "#f4f4e8"; W.fillRect(Math.floor(rand(i) * 180), Math.floor(rand(i + 99) * 150), 1, 1); } }
+    W.fillStyle = "#f7d046";                            // crescent moon: a disc minus an offset disc
+    for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) if (x * x + y * y <= 64 && (x - 5) ** 2 + (y + 3) ** 2 > 49) W.fillRect(148 + x, 32 + y, 1, 1);
+  } else {
+    W.fillStyle = mood === "dusk" ? "#ffcd75" : "#f7d046"; W.fillRect(140, 26, 16, 16);
+    for (let i = 0; i < 4; i++) {
+      const x = Math.floor(((rand(i) * 260 + t * (3 + i)) % 260) - 40), y = 20 + i * 26;
+      W.fillStyle = "#f4f4e8"; W.fillRect(x, y, 28, 6); W.fillRect(x + 6, y - 4, 14, 4);
+    }
+  }
+  const hill = (off, h, col, speed) => {
+    W.fillStyle = col;
+    for (let x = 0; x < 180; x += 2) { const wx = x + Math.floor(t * speed); const y = Math.floor(off - h * (0.5 + 0.5 * Math.sin(wx / 23) * Math.cos(wx / 41))); W.fillRect(x, y, 2, 320 - y); }
+  };
+  hill(214, 30, night ? "#1f3d50" : "#257179", 2);
+  hill(240, 18, night ? "#2a5a4d" : "#38b764", 5);
+  W.fillStyle = night ? "#2a5a4d" : "#38b764"; W.fillRect(0, 240, 180, 80);
+  W.fillStyle = night ? "#1f3d50" : "#a7f070";
+  for (let y = 244; y < 320; y += 8) for (let x = (y / 8) % 2 ? 0 : 4; x < 180; x += 8) W.fillRect((x + Math.floor(t * 10)) % 180, y, 2, 2);
+  W.fillStyle = night ? "#566c86" : "#c2a46a"; W.fillRect(0, 286, 180, 14);
+  W.fillStyle = night ? "#333c57" : "#8f6a3a";
+  for (let i = 0; i < 12; i++) {                        // footprints marching along the path
+    const x = Math.floor((i * 18 - (t * 14) % 18 + 180) % 198) - 9, y = 289 + (i % 2) * 5;
+    W.fillRect(x, y, 4, 2); W.fillRect(x + 4, y, 1, 1);
+  }
+}
+
+/* ------------------------------------------------------------ scenes */
+function bars(box, k, unitFn) {
+  const a = mean(k, A), b = mean(k, B), max = Math.max(a || 0, b || 0) || 1;
+  const rows = [[PREV, a, "var(--prev)"], [CUR, b, "var(--cur)"]].map(([lab, v, col]) => {
+    const r = document.createElement("div"); r.className = "bar";
+    r.innerHTML = `<span class="k">${lab}</span><span class="meter" style="color:${col}"><i></i></span><span class="v">${esc(unitFn(v))}</span>`;
+    box.appendChild(r); return { r, fill: $("i", r), w: (v || 0) / max * 100 };
+  });
+  return (p, at) => rows.forEach(({ r, fill, w }, i) => { pop(r, p, at + i * 0.05); fill.style.width = `${step(seg(p, at + i * 0.05, at + 0.25 + i * 0.05), 8) * w}%`; });
+}
+function tag(node, m) { node.className = `tag ${status(m)}`; node.textContent = `${arrow(m)} ${deltaText(m)} VS ${PREV}`; }
+const day = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }).toUpperCase();
+
+const SCENES = {
+  intro: { dur: 5, mood: "dusk", build(root) {
+    $("#introMonth").textContent = D.month.label.toUpperCase();
+    $("#introVs").textContent = `VS ${D.prev.label.toUpperCase()}`;
+    return (p) => { pop($(".row", root), p, 0.02); pop($("#introMonth"), p, 0.1); pop($("#introVs"), p, 0.25); };
+  } },
+  steps: { dur: 7, mood: "day", build(root) {
+    const v = mean("steps", B); tag($("#stepsTag"), M.steps);
+    const b = bars($("#stepsBars"), "steps", fmtInt);
+    const best = $("#stepsBest");
+    if (D.best_day) $("#stepsBestTxt").textContent = `${fmtInt(D.best_day.steps)} STEPS ON ${day(D.best_day.day)}`; else best.remove();
+    return (p) => {
+      pop($(".row", root), p, 0); pop($(".box", root), p, 0.04);
+      $("#stepsBig").textContent = fmtInt(v == null ? null : v * step(seg(p, 0.06, 0.3), 12)); pop($("#stepsTag"), p, 0.3);
+      b(p, 0.35); if (D.best_day) pop(best, p, 0.62);
+    };
+  } },
+  sleep: { dur: 7, mood: "night", build(root) {
+    const v = mean("sleep_h", B); tag($("#sleepTag"), M.sleep_h);
+    const b = bars($("#sleepBars"), "sleep_h", hm);
+    const more = $("#sleepMore"), items = [];
+    if (mean("sleep_segments", B) != null) items.push(`WAKE-UPS ${fmt("sleep_segments", mean("sleep_segments", B))} A NIGHT (WAS ${fmt("sleep_segments", mean("sleep_segments", A))})`);
+    if (mean("bedtime_h", B) != null) items.push(`BEDTIME ${clock(mean("bedtime_h", B))} (WAS ${clock(mean("bedtime_h", A))})`);
+    const n = M.sleep_h && M.sleep_h[B] ? M.sleep_h[B].n : null;
+    if (n) items.push(`${n} NIGHTS RECORDED`);
+    more.innerHTML = items.map((s) => `<div class="vt" style="font-size:48px;margin:6px 0">${esc(s)}</div>`).join("");
+    if (!items.length) more.remove();
+    return (p) => {
+      pop($(".row", root), p, 0); pop($(".box", root), p, 0.04);
+      $("#sleepBig").textContent = v == null ? "-" : hm(v * step(seg(p, 0.06, 0.3), 12)); pop($("#sleepTag"), p, 0.3);
+      b(p, 0.35); if (items.length) pop(more, p, 0.62);
+    };
+  } },
+  heart: { dur: 6, mood: "day", build(root) {
+    const box = $("#heartStats");
+    const items = [["sleeping_hrv", "SLEEPING HRV", "MS"], ["sleeping_hr", "SLEEPING HR", "BPM"], ["vitality", "ENERGY SCORE", "/100"]].filter(([k]) => mean(k, B) != null);
+    const nodes = items.map(([k, label, unit]) => {
+      const m = M[k], r = document.createElement("div"); r.className = "stat";
+      r.innerHTML = `<canvas class="icon"></canvas><div><div class="n">${label}</div><div class="s">${PREV}: ${fmt(k, mean(k, A))} ${unit}</div></div><div style="text-align:right"><div class="v">${fmt(k, mean(k, B))}</div><div class="tag ${status(m)}" style="margin-top:12px;font-size:20px">${arrow(m)} ${esc(deltaText(m))}</div></div>`;
+      drawIcon($("canvas", r), k === "vitality" ? "star" : "heart", 6); box.appendChild(r); return r;
+    });
+    if (!nodes.length) box.innerHTML = `<div class="vt">NO OVERNIGHT HEART DATA THIS MONTH.</div>`;
+    return (p) => { pop($(".row", root), p, 0); pop(box, p, 0.04); nodes.forEach((n, i) => pop(n, p, 0.1 + i * 0.12)); };
+  } },
+  actions: { dur: 5, mood: "dusk", build(root) {
+    const next = new Date(D.month.end + "T12:00:00"); next.setDate(next.getDate() + 1);
+    $("#questTitle").textContent = `${next.toLocaleDateString("en-US", { month: "short" }).toUpperCase()} QUESTS`;
+    const box = $("#questList");
+    const nodes = (D.actions || []).slice(0, 3).map((a) => {
+      const r = document.createElement("div"); r.className = "quest";
+      r.innerHTML = `<span class="chk"></span><div><h3>${esc(a.title).toUpperCase()}</h3>${a.target ? `<p>${esc(a.target)}</p>` : ""}</div>`;
+      box.appendChild(r); return r;
+    });
+    if (!nodes.length) box.innerHTML = `<div class="vt">ASK CLAUDE FOR THREE QUESTS.</div>`;
+    return (p) => { pop($(".row", root), p, 0); pop(box, p, 0.04); nodes.forEach((n, i) => pop(n, p, 0.12 + i * 0.12)); };
+  } },
+  outro: { dur: 2, mood: "night", build(root) {
+    const d = new Date(D.month.end + "T12:00:00"); d.setDate(d.getDate() + 1);
+    $("#outroTitle").textContent = `SEE YOU IN ${d.toLocaleDateString("en-US", { month: "long" }).toUpperCase()}`;
+    return (p) => { pop($(".row", root), p, 0); pop($("#outroTitle"), p, 0.1); pop($("#outroNote"), p, 0.25); };
+  } },
+};
+
+/* ------------------------------------------------------------ timeline */
+const timeline = [], timings = D.timings || {};
+(D.scenes || Object.keys(SCENES)).forEach((name) => {
+  const def = SCENES[name], root = $(`[data-scene="${name}"]`);
+  if (def && root) timeline.push({ name, root, mood: def.mood, dur: timings[name] || def.dur, seek: def.build(root), text: (cap[name] || nar[name] || "").toUpperCase() });
+});
+if (!D.timings) {   // without narration timings, scale the defaults to the requested length
+  const raw = timeline.reduce((s, x) => s + x.dur, 0), k = (D.duration_s || raw) / raw;
+  timeline.forEach((x) => { x.dur *= k; });
+}
+let t0 = 0;
+timeline.forEach((x) => { x.start = t0; t0 += x.dur; });
+const DURATION = t0;
+$("#hudL").textContent = `${CUR} ${D.month.key.slice(0, 4)}`;
+const headline = (D.headline || "").toUpperCase();
+
+function seek(t) {
+  t = clamp(t, 0, DURATION - 1e-6);
+  let cur = timeline[0];
+  timeline.forEach((x) => {
+    const on = t >= x.start && t < x.start + x.dur;
+    x.root.style.display = on ? "flex" : "none";
+    if (on) { cur = x; x.seek(clamp((t - x.start) / x.dur)); }
+  });
+  world(t, cur.mood);
+  // the dialogue box types the scene's narration (the intro falls back to the headline)
+  const text = cur.text || (cur.name === "intro" ? headline : "");
+  const shown = Math.floor(clamp((t - cur.start - 0.25) * 32, 0, text.length));
+  $("#dlgText").textContent = text.slice(0, shown);
+  $("#dialog").style.visibility = text ? "visible" : "hidden";
+  $("#dialog .more").style.visibility = shown >= text.length && Math.floor(t * 2.5) % 2 === 0 ? "visible" : "hidden";
+}
+window.seek = seek;
+window.DURATION = DURATION;
+
+/* ------------------------------------------------------------ playback (browser only) */
+const RENDER = location.hash === "#render";
+if (RENDER) document.documentElement.classList.add("render");
+function fit() { $("#stage").style.transform = `scale(${RENDER ? 1 : Math.min(innerWidth / 1080, innerHeight / 1920)})`; }
+addEventListener("resize", fit); fit();
+
+const voice = $("#voice");
+if (D.audio) voice.src = D.audio;
+let playing = false, pos = 0, last = null;
+const scrub = $("#scrub");
+function setPlaying(on) {
+  playing = on; $("#play").textContent = on ? "PAUSE" : "PLAY";
+  if (!D.audio) return;
+  if (on) { voice.currentTime = pos; voice.play().catch(() => {}); } else voice.pause();
+}
+function tick(now) {
+  if (playing) {
+    pos = D.audio && !voice.paused && !voice.ended ? voice.currentTime : pos + (last == null ? 0 : (now - last) / 1000);
+    if (pos >= DURATION) { pos = DURATION; setPlaying(false); }
+  }
+  last = now;
+  seek(pos);
+  scrub.value = Math.round(pos / DURATION * 1000);
+  $("#clockTxt").textContent = `0:${String(Math.floor(pos)).padStart(2, "0")}`;
+  requestAnimationFrame(tick);
+}
+$("#start").onclick = () => { $("#start").remove(); pos = 0; setPlaying(true); };
+$("#play").onclick = () => { if (pos >= DURATION) pos = 0; setPlaying(!playing); };
+$("#restart").onclick = () => { pos = 0; setPlaying(true); };
+scrub.oninput = () => { pos = scrub.value / 1000 * DURATION; if (D.audio) voice.currentTime = pos; };
+addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); ($("#start") || $("#play")).click(); } });
+
+Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]).then(() => {
+  seek(0);
+  window.__ready = true;
+  if (!RENDER) requestAnimationFrame(tick);
+});
+}
+</script>
+</body>
+</html>

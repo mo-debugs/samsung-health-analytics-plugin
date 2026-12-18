@@ -8,7 +8,8 @@ A local MCP server that turns a Samsung Health export into trends, period compar
 2. **Get the data.** Ask where their Samsung Health export is (zip or folder). If they have none, the `health-setup` skill explains how to download it. Copy it into `data/` with `cp`, then call `ingest_export` with the file or folder name only (for example `export.zip`). The container sees only this repo, so a host path will not work.
 3. **Choose what to compare** (see the `health-setup` skill). The default is the last 90 days vs the 90 days before.
 4. **Build the report before answering questions.** Run the `health-dashboard` skill, then publish `data/dashboard.html` (the `repo_relative_path` from `render_dashboard`) as an artifact. Reuse the same file path on later refreshes so the link stays the same.
-5. **Answer questions** with the MCP tools. Every number comes from a tool result.
+5. **Monthly video (on request).** Run the `health-video` skill: a 30-second retro highlights video of the latest complete month vs the month before, published as an artifact plus `data/highlights.mp4` (narrated if `scripts/get-voice.sh` was run).
+6. **Answer questions** with the MCP tools. Every number comes from a tool result.
 
 ## Rules
 
@@ -22,5 +23,5 @@ A local MCP server that turns a Samsung Health export into trends, period compar
 - `src/shealth/pipeline.py` (`shealth-refresh`, `scripts/refresh.sh`): newest export in `data/inbox` -> ingest -> dashboard + `brief.json` (+ video with `--video`), once or `--watch`. `story.py`: template story (0 tokens) or one small `claude -p` call on the brief.
 - `refresh_from_inbox` + the `health-checkin` skill: the scheduled (Claude Desktop) monthly or weekly check-in, one tool call. `--cadence weekly` / `weekly_trends`: last 7 days vs the 7 before, short report.
 - `hooks/`: the plugin's SessionStart hook. Silent unless a new export synced (starts a background refresh) or data is 30+ days old (one reminder a week).
-- `src/shealth/ingest.py`: export to DuckDB. `analytics.py`: queries. `server.py`: MCP tools. `dashboard.py` + `templates/dashboard.html`: the report.
+- `src/shealth/ingest.py`: export to DuckDB. `analytics.py`: queries. `server.py`: MCP tools. `dashboard.py` + `templates/dashboard.html`: the report. `video.py` + `templates/highlights.html`: the monthly video (`seek(t)` draws any frame; Playwright + ffmpeg export the MP4).
 - The plugin manifest is `.claude-plugin/plugin.json`; skills live in `skills/` (`.claude/skills` links there).
