@@ -129,6 +129,24 @@ def test_refresh_from_inbox(export, monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline, "render_video", lambda text: f"rendered with {len(text['actions'])} actions")
     assert pipeline.refresh(inbox, force=True, out=out, video=True)["video"] == "rendered with 1 actions"
 
+    weekly = pipeline.render_outputs(cadence="weekly")
+    html = (home / "dashboard-weekly.html").read_text()
+    assert '"cadence":"weekly"' in html and weekly["highlights"].endswith("brief-weekly.json")
+    assert json.loads((home / "brief-weekly.json").read_text())["periods"] == ["Previous 7 days", "Last 7 days"]
+    assert an.FORCE_WINDOW_DAYS is None  # weekly does not leak into later calls
+    weeks = an.weekly_trends(["steps"])
+    assert weeks[0]["week"] == "2025-W01" and weeks[1]["wow_pct"]["steps"] is not None
+
+    # an export dropped straight into the data folder is found too; ingest's unzip folder is not
+    (home / "raw").mkdir(exist_ok=True)
+    (home / "raw" / "com.samsung.shealth.sleep.1.csv").write_text("x")
+    assert pipeline.find_newest(inbox, also=(home,)).name == "samsunghealth_me_20250401"
+
+    from shealth import server
+    monkeypatch.setenv("SHEALTH_INBOX", str(inbox))
+    checkin = server.refresh_from_inbox(cadence="weekly", video=False)
+    assert checkin["status"] == "unchanged" and checkin["data_until"] == "2025-03-20"
+
     monkeypatch.setenv("PATH", "")  # no claude CLI: falls back to the template
     assert pipeline.refresh(inbox, force=True, out=out, story="claude")["story"].startswith("template (")
     assert pipeline.refresh(inbox, force=True, out=out)["status"] == "refreshed"

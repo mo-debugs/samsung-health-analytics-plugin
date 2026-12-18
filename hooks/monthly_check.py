@@ -50,7 +50,8 @@ def main() -> None:
     uv = shutil.which("uv")
     if found and found[1] > loaded_at and now - found[1] > SETTLED_S and root and uv:
         cmd = [uv, "run", "--quiet", "--directory", root, "shealth-refresh", str(inbox),
-               "--story", os.environ.get("SHEALTH_STORY", "auto"), "--video"]
+               "--story", os.environ.get("SHEALTH_STORY", "auto"), "--video",
+               "--cadence", os.environ.get("SHEALTH_CADENCE", "monthly")]
         if os.environ.get("SHEALTH_THEN"):
             cmd += ["--then", os.environ["SHEALTH_THEN"]]
         with open(home / "refresh.log", "a") as log:

@@ -201,7 +201,7 @@ svg text { font-family: var(--body); }
     <div class="scroll-x"><table class="score" id="score"></table></div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="monthPanel">
     <div class="panel-head">
       <h2>Month by month</h2>
       <p>The trend Samsung Health does not show you. Background tint marks which period the month belongs to; the last point is the month so far.</p>
@@ -242,7 +242,7 @@ svg text { font-family: var(--body); }
 
   <section class="panel">
     <div class="panel-head">
-      <h2>Next 30 days</h2>
+      <h2 id="actionsTitle">Next 30 days</h2>
       <p>Written by Claude from the numbers above. Wellness patterns, not medical advice.</p>
     </div>
     <div class="actions" id="actions"></div>
@@ -719,6 +719,13 @@ if (!D) {
   $("#app").innerHTML = '<p class="empty">No data embedded. Run <code>uv run shealth-dashboard</code> or ask Claude to render the dashboard.</p>';
 } else {
   const S = setup();
-  header(S); tiles(S); clockChart(S); scorecard(S); multiples(S); calendar(S); trips(); sleep(S); week(S); actions();
+  if (D.cadence === "weekly") {
+    // the short weekly check-in: this week against last week, no month or trip history
+    $("#monthPanel").hidden = true; $("#tripsPanel").hidden = true;
+    $("#actionsTitle").textContent = "Next 7 days";
+    header(S); tiles(S); clockChart(S); scorecard(S); calendar(S); sleep(S); week(S); actions();
+  } else {
+    header(S); tiles(S); clockChart(S); scorecard(S); multiples(S); calendar(S); trips(); sleep(S); week(S); actions();
+  }
 }
 </script>

@@ -81,8 +81,9 @@ Once a month you export from the phone. The plugin does the rest in the backgrou
 
 Samsung Health has no cloud API, so the export itself still starts on the phone: Samsung Health > Settings > **Download personal data**.
 
-1. **Let the export reach your computer on its own.** Sync the phone's `Download/Samsung Health` folder into the inbox with [Syncthing](https://syncthing.net/), or use Google Drive or Dropbox auto-upload with their desktop sync. The inbox is `~/.samsung-health/inbox` for the plugin (set `SHEALTH_INBOX` to use another folder) and `data/inbox/` in the dev container.
-2. **That's it.** When you start Claude Code, the plugin's session hook checks the inbox:
+1. **Let the export reach your computer on its own.** Sync the phone's `Download/Samsung Health` folder into the inbox with [Syncthing](https://syncthing.net/), or use Google Drive or Dropbox auto-upload with their desktop sync. The inbox is `~/.samsung-health/inbox` for the plugin (set `SHEALTH_INBOX` to use another folder) and `data/inbox/` in the dev container. A zip dropped straight into `~/.samsung-health/` or `data/` is picked up too.
+2. **Get a nudge on schedule.** Plugins can't send phone notifications, so the reminder comes from Claude. Ask Claude: "Set up my monthly health check-in" (or weekly). It creates a local [Claude Desktop scheduled task](https://code.claude.com/docs/en/desktop-scheduled-tasks) that runs the `health-checkin` skill: one `refresh_from_inbox` call, then a five-line summary, or a reminder to export if your data is old.
+3. **Or just open Claude Code.** At session start, the plugin's hook checks the inbox:
    - **A new export has finished syncing:** it starts `shealth-refresh --story auto --video` in the background and tells Claude in one line.
    - **Your data is more than 30 days old:** Claude reminds you to export, at most once a week.
    - **Otherwise:** it prints nothing, so it adds no tokens to your session.
@@ -116,6 +117,10 @@ uv run shealth-refresh --watch                   # keep running; refresh wheneve
 scripts/refresh.sh [same options]                # the same, inside the dev container
 ```
 
+### Weekly check-in
+
+`--cadence weekly` (or `cadence: "weekly"` in `refresh_from_inbox`) compares the last 7 days with the 7 before in a shorter report, `dashboard-weekly.html`, without the month-by-month and trip sections, and writes `brief-weekly.json`. It leaves your saved periods alone. The video stays monthly. `weekly_trends` gives week-by-week averages with week-over-week change.
+
 An export that was already loaded is skipped, and a file that is still syncing is left alone until it stops changing. `--then "<command>"` runs a command after each refresh with `$SHEALTH_DASHBOARD` and `$SHEALTH_HIGHLIGHTS` set to the output paths.
 
 ## MCP tools
@@ -125,7 +130,8 @@ An export that was already loaded is skipped, and a file that is still syncing i
 | `ingest_export` | Load an export zip or folder (replaces the previous load) |
 | `set_periods` | Save the two periods to compare |
 | `overview` | Date range and data coverage per metric |
-| `monthly_trends` | Monthly averages with month-over-month change |
+| `monthly_trends`, `weekly_trends` | Monthly or weekly averages with month-over-month or week-over-week change |
+| `refresh_from_inbox` | The scheduled check-in: load the newest export, rebuild report and video, return the 3 biggest changes |
 | `compare_periods` | Two periods side by side, saved or ad hoc date ranges |
 | `trips` | Trips from timezone changes, and the travel effect |
 | `hourly_profile`, `weekday_profile` | When you move, by hour and weekday |

@@ -12,7 +12,7 @@ Samsung Health app > profile > Settings (gear) > Download personal data > Downlo
 
 ## Load it
 
-If exports sync into `data/inbox/` (see README, Automatic refresh), `scripts/refresh.sh` loads the newest one and re-renders the dashboard without you. Otherwise:
+If exports sync into the inbox (see README, Monthly autopilot), `refresh_from_inbox` loads the newest one, also from a zip dropped straight into the data folder, and rebuilds the report and video. Otherwise:
 
 
 Call `ingest_export` with the path to the zip or the extracted folder (`~` is fine). It replaces the previous database, so a fresh export always gives the full history. The raw export stays local; only aggregates reach the conversation.
@@ -24,6 +24,10 @@ Report back in two or three lines: date range, days of data, and how many trips 
 The default compares the last 90 days with the 90 days before. Ask the user if there is a better split: a move, a new job, a new training plan, a season. `detect_locations` shows timezone runs, which makes moves easy to spot.
 
 Save the choice with `set_periods`, e.g. `[{"name": "Before", "start": "2025-01-01", "end": "2025-06-30"}, {"name": "After", "start": "2025-07-01"}]`. An empty `end` means today. Pass `[]` to return to the default.
+
+### Weekly instead of monthly
+
+If the user wants a weekly check-in, the weekly report compares the last 7 days with the 7 before and leaves out the month-by-month and trip sections. It does not change the saved periods: `refresh_from_inbox` with `cadence: "weekly"` builds it, and `weekly_trends` gives week-by-week numbers for questions. To get it on a schedule, follow "Setting up the schedule" in the `health-checkin` skill.
 
 For a one-off question ("compare March with April") use `compare_periods` with `a_range` and `b_range` instead of saving periods.
 

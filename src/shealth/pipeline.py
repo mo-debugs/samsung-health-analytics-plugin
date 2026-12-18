@@ -32,6 +32,8 @@ STORY = "story.json"
 PARTIAL = (".tmp", ".part", ".partial", ".crdownload", ".download", ".!sync", ".syncthing")
 # story parts that stay true across refreshes; headline/subtitle describe one month and are dropped
 CARRY_OVER = ("actions", "callouts", "travel_note", "trip_labels")
+# folders under $SHEALTH_HOME that are not exports: ingest's unzip target and the inbox itself
+SKIP_DIRS = {"raw", "inbox"}
 
 
 def default_inbox() -> Path:
@@ -49,8 +51,13 @@ def _fingerprint(p: Path) -> dict:
             "mtime": max((s.st_mtime for s in stats), default=0), "files": len(files)}
 
 
-def find_newest(src: Path) -> Path | None:
-    """`src` itself if it is an export, else the newest export zip or folder inside it."""
+def find_newest(src: Path, also: tuple[Path, ...] = ()) -> Path | None:
+    """`src` itself if it is an export, else the newest export zip or folder inside it or in `also`."""
+    found = [p for p in (_newest_in(src), *(_newest_in(a) for a in also if a != src)) if p is not None]
+    return max(found, key=lambda p: _fingerprint(p)["mtime"], default=None)
+
+
+def _newest_in(src: Path) -> Path | None:
     if src.is_file():
         return src if src.suffix == ".zip" else None
     if not src.is_dir():
@@ -59,7 +66,7 @@ def find_newest(src: Path) -> Path | None:
         return src
     candidates = [
         p for p in src.iterdir()
-        if not p.name.startswith(".") and not p.name.endswith(PARTIAL)
+        if not p.name.startswith(".") and not p.name.endswith(PARTIAL) and p.name not in SKIP_DIRS
         and ((p.is_file() and p.suffix == ".zip") or _is_export_dir(p))
     ]
     return max(candidates, key=lambda p: _fingerprint(p)["mtime"], default=None)
@@ -100,11 +107,20 @@ def write_story(mode: str, payload: dict) -> tuple[dict, str]:
     return st.auto_story(payload), "template (0 tokens)"
 
 
+CADENCES = {"monthly": None, "weekly": 7}
+
+
 def refresh(src: Path | None = None, force: bool = False, out: Path | None = None, story: str = "keep",
-            video: bool = False) -> dict:
-    """Ingest the newest export under `src` (if it is new) and re-render the dashboard."""
+            video: bool = False, cadence: str = "monthly") -> dict:
+    """Ingest the newest export under `src` (if it is new) and re-render the dashboard.
+
+    cadence "weekly" compares the last 7 days with the 7 before and renders the short layout;
+    "monthly" uses the saved periods (default: last 90 days vs the 90 before)."""
+    if cadence not in CADENCES:
+        raise ValueError(f"cadence must be one of {list(CADENCES)}")
     src = (src or default_inbox()).expanduser()
-    export = find_newest(src)
+    # an export dropped straight into the data folder counts too
+    export = find_newest(src, also=(an.HOME,) if src == default_inbox() else ())
     if export is None:
         raise FileNotFoundError(f"no Samsung Health export (.zip or folder of com.samsung.*.csv) in {src}")
     state_path = an.HOME / STATE
@@ -114,18 +130,26 @@ def refresh(src: Path | None = None, force: bool = False, out: Path | None = Non
 
     result = ingest(export, an.DB_PATH)
     state_path.write_text(json.dumps(fp))
+    return {"status": "refreshed", "export": str(export), **result, **render_outputs(story, video, cadence, out)}
 
-    payload = dashboard.build_payload()
-    text, how = write_story(story, payload)
+
+def render_outputs(story: str = "keep", video: bool = False, cadence: str = "monthly", out: Path | None = None) -> dict:
+    """Dashboard + highlights (+ video) from the database as it is, without ingesting."""
+    an.FORCE_WINDOW_DAYS = CADENCES[cadence]
+    try:
+        payload = dashboard.build_payload(cadence=cadence)
+    finally:
+        an.FORCE_WINDOW_DAYS = None
+    text, how = write_story(story if cadence == "monthly" else ("auto" if story == "keep" else story), payload)
     payload.update({k: v for k, v in text.items() if k in dashboard.STORY_KEYS and v})
-    path = dashboard.render(payload, out or dashboard.OUT)
-    brief_path = an.HOME / "brief.json"  # highlights for the video and for Claude, without the full payload
+    path = dashboard.render(payload, out or (dashboard.OUT if cadence == "monthly" else an.HOME / "dashboard-weekly.html"))
+    # highlights for the video and for Claude, without the full payload
+    brief_path = an.HOME / ("brief.json" if cadence == "monthly" else "brief-weekly.json")
     brief_path.write_text(json.dumps({**st.brief(payload), "story": text}, indent=2))
-    out = {"status": "refreshed", "export": str(export), **result, "dashboard": str(path),
-           "highlights": str(brief_path), "story": how}
+    res = {"dashboard": str(path), "highlights": str(brief_path), "story": how}
     if video:
-        out["video"] = render_video(text)
-    return out
+        res["video"] = render_video(text) if cadence == "monthly" else "skipped: the video covers a full month"
+    return res
 
 
 def render_video(text: dict) -> str:
@@ -151,14 +175,15 @@ def _wait_until_stable(p: Path, settle: float) -> None:
         time.sleep(settle)
 
 
-def watch(src: Path, interval: float, settle: float, then: str | None, story: str = "keep", video: bool = False) -> None:
+def watch(src: Path, interval: float, settle: float, then: str | None, story: str = "keep", video: bool = False,
+          cadence: str = "monthly") -> None:
     print(f"watching {src} every {interval:.0f}s (Ctrl+C to stop)", flush=True)
     while True:
         try:
             export = find_newest(src)
             if export is not None and _read_json(an.HOME / STATE) != _fingerprint(export):
                 _wait_until_stable(export, settle)
-                _report(refresh(src, story=story, video=video), then)
+                _report(refresh(src, story=story, video=video, cadence=cadence), then)
         except (FileNotFoundError, ValueError, OSError) as e:
             print(f"{datetime.now():%H:%M} skipped: {e}", file=sys.stderr, flush=True)
         time.sleep(interval)
@@ -181,6 +206,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--force", action="store_true", help="ingest even if this export was already loaded")
     p.add_argument("--story", choices=STORY_MODES, default=os.environ.get("SHEALTH_STORY", "keep"),
                    help="dashboard words: keep the last plan Claude wrote, auto (template, 0 tokens), or claude (one small call)")
+    p.add_argument("--cadence", choices=list(CADENCES), default=os.environ.get("SHEALTH_CADENCE", "monthly"),
+                   help="monthly: saved periods and the full report; weekly: last 7 days vs the 7 before, short report")
     p.add_argument("--video", action="store_true", help="also render the monthly highlights video (needs the video extra)")
     p.add_argument("--then", help="shell command to run after each refresh ($SHEALTH_DASHBOARD and $SHEALTH_HIGHLIGHTS hold the output paths)")
     args = p.parse_args(argv)
@@ -189,9 +216,9 @@ def main(argv: list[str] | None = None) -> None:
         src.mkdir(parents=True, exist_ok=True)  # first run: create the inbox to drop exports into
     try:
         if args.watch:
-            watch(src, args.interval, args.settle, args.then, args.story, args.video)
+            watch(src, args.interval, args.settle, args.then, args.story, args.video, args.cadence)
         else:
-            _report(refresh(src, args.force, story=args.story, video=args.video), args.then)
+            _report(refresh(src, args.force, story=args.story, video=args.video, cadence=args.cadence), args.then)
     except (FileNotFoundError, ValueError) as e:
         sys.exit(f"error: {e}")
     except KeyboardInterrupt:

@@ -44,7 +44,7 @@ def _signals(cmp: dict, hourly: dict, monthly: list[dict]) -> dict:
 STORY_KEYS = ("headline", "subtitle", "actions", "callouts", "travel_note", "trip_labels")
 
 
-def build_payload(story: dict | None = None) -> dict:
+def build_payload(story: dict | None = None, cadence: str = "monthly") -> dict:
     """story: the personal layer Claude writes (see STORY_KEYS); everything else is computed."""
     story = {k: v for k, v in (story or {}).items() if k in STORY_KEYS and v}
     cmp = an.compare_periods()
@@ -58,6 +58,7 @@ def build_payload(story: dict | None = None) -> dict:
         from pd order by day""")
     return {
         "generated_at": datetime.now().isoformat(timespec="minutes"),
+        "cadence": cadence,
         "span": an.overview()["span"],
         "periods": [{k: p[k] for k in ("name", "start", "end") if k in p} for p in periods],
         "compare": cmp,
