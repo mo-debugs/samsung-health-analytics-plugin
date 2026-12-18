@@ -1,11 +1,15 @@
 {
   "name": "samsung-health-analytics-mcp",
-  "owner": { "name": "mo-debugs" },
+  "owner": {
+    "name": "mo-debugs"
+  },
   "plugins": [
     {
       "name": "samsung-health-analytics",
       "source": "./",
-      "description": "Samsung Health export to trends, period comparisons, trip detection and a dashboard, via a local MCP server."
+      "description": "Samsung Health export to a monthly report, highlights video, trends, period comparisons and trips, all computed locally.",
+      "version": "0.2.0"
     }
-  ]
+  ],
+  "description": "Samsung Health analytics for Claude: local monthly report, highlights video and trends from your own export."
 }

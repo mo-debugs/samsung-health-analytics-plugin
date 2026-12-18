@@ -49,32 +49,34 @@ Only aggregates (averages, counts, comparisons) reach the conversation. The raw 
 
 ## Quick start
 
-You need [Docker](https://www.docker.com/) and [Claude Code](https://claude.com/claude-code).
+You need [Claude Code](https://claude.com/claude-code) (terminal or the desktop app's Code tab) and [uv](https://docs.astral.sh/uv/). Your data is stored in `~/.samsung-health/` on your computer.
 
-1. Export your data: Samsung Health app > profile > Settings > **Download personal data**. Copy the folder or zip to your computer.
-2. Clone and open Claude Code in the repo:
-   ```sh
-   git clone https://github.com/mo-debugs/samsung-health-analytics-mcp
-   cd samsung-health-analytics-mcp
-   claude
+1. Install the plugin. In Claude Code, run:
    ```
-3. Say: **"Set up the health MCP."** Claude builds the dev container (a few minutes the first time) and asks you to reconnect the server with `/mcp`.
-4. Say: **"My export is at ~/Downloads/<your export>.zip."** Claude copies it into `data/`, loads it and asks what you want to compare.
-5. Claude builds your dashboard. Then ask anything:
+   /plugin install samsung-health-analytics --marketplace mo-debugs/samsung-health-analytics-plugin
+   ```
+   From a shell: `claude plugin install samsung-health-analytics --marketplace mo-debugs/samsung-health-analytics-plugin`.
+2. Say: **"Set up my Samsung Health report."** Claude finds the cloud drive on your computer (Google Drive, OneDrive, Dropbox or iCloud Drive), makes a `Samsung Health` folder in it, and tells you the one step on your phone.
+3. On your phone: Samsung Health > profile > Settings > **Download personal data**. When it finishes, tap **Share** and save it to that `Samsung Health` folder. Emailing or Quick Sharing it to your computer's Downloads works too.
+4. Claude loads it, asks what you want to compare, and builds your dashboard. Then ask anything:
    - "Compare March with April."
    - "Which month did I sleep best, and what was different?"
    - "Show my unusual days for resting heart rate."
    - "How did my last trip affect my sleep?"
 
-Refresh monthly: download a new export and say "Here is my new export, refresh my dashboard." To skip the copying and get the report and video every month on their own, see [Monthly autopilot](#monthly-autopilot).
+Next month, export and Share again. The report and video rebuild on their own: see [Monthly autopilot](#monthly-autopilot).
 
-### Without Docker
+### With Docker (for development)
 
-Install it as a Claude Code plugin instead (needs [uv](https://docs.astral.sh/uv/)). Data is then stored in `~/.samsung-health/`.
+To work on the code, run everything in the dev container instead. You need [Docker](https://www.docker.com/).
 
+```sh
+git clone https://github.com/mo-debugs/samsung-health-analytics-plugin
+cd samsung-health-analytics-plugin
+claude
 ```
-/plugin install samsung-health-analytics --marketplace mo-debugs/samsung-health-analytics-mcp
-```
+
+Say **"Set up the health MCP."** Claude builds the dev container (a few minutes the first time) and asks you to reconnect the server with `/mcp`. Then say **"My export is at ~/Downloads/<your export>.zip."** Claude copies it into `data/` and loads it.
 
 ## Monthly autopilot
 
@@ -187,6 +189,19 @@ With [Monthly autopilot](#monthly-autopilot), `shealth-refresh --video` renders 
 - **Timezone is not location.** Two countries in the same timezone look the same. Claude asks you to name your trips.
 - Samsung changes its export format between app versions. The ingester reads columns by name and skips files it cannot find. If something breaks, open an issue with the file name (never your data).
 - This is wellness data, not medical advice.
+
+## What the plugin runs and sends
+
+Everything runs on your computer. Nothing is uploaded by the plugin.
+
+- **MCP server** (`uv run --frozen shealth-mcp`): reads your export and keeps a DuckDB database in `~/.samsung-health/`. Claude sees only aggregates (averages, counts, comparisons), never raw rows.
+- **Start-of-session hook** (`hooks/monthly_check.py`, Python standard library): looks in the inbox folder and `~/Downloads` for a new Samsung export. If one arrived, it starts `shealth-refresh` in the background; if your data is 30+ days old, it adds a one-line reminder (at most once a week). Otherwise it prints nothing.
+- **Inbox setup** (`setup_inbox`): creates a `Samsung Health` folder in your cloud drive's local folder and saves its path in `~/.samsung-health/inbox.json`. Your cloud drive app syncs it as usual; the plugin never talks to the cloud service.
+- **Story text**: by default a template, with no model call. With `--story claude` (opt-in), one `claude -p` call sends the 1 KB `brief.json` (metric averages and % changes, no raw data) to Claude.
+- **Video** (optional): needs `uv sync --extra video` and `uv run playwright install chromium`, which download Chromium. The narration voice is downloaded from GitHub by `scripts/get-voice.sh` only if you run it.
+- **Installing** the Python dependencies with uv downloads them from PyPI at the versions pinned in `uv.lock`.
+
+Samsung and Samsung Health are trademarks of Samsung Electronics. This project is independent and not affiliated with or endorsed by Samsung.
 
 ## Security
 
