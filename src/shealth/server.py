@@ -275,21 +275,18 @@ def video_payload(month: str | None = None) -> dict:
 
 @tool
 def render_video(actions: list[dict], headline: str | None = None, captions: dict | None = None,
-                 narration: dict | None = None, trip_labels: list[dict] | None = None,
-                 month: str | None = None, mp4: bool = True, return_html: bool = False) -> dict:
+                 trip_labels: list[dict] | None = None, month: str | None = None,
+                 mp4: bool = True, return_html: bool = False) -> dict:
     """Render the ~30 second retro (16-bit RPG) monthly highlights: an animated HTML page and, with
-    mp4=True, a 1080x1920 H.264/AAC MP4 that WhatsApp accepts. Scenes: intro, steps, sleep, heart, actions, outro.
+    mp4=True, a silent 1080x1920 H.264 MP4 that WhatsApp accepts. Scenes: intro, steps, sleep, heart, actions, outro.
     headline: at most 8 words. captions: per scene, the line typed in the dialogue box (at most 10 words, digits ok).
-    narration: per scene, what the voice says (at most 14 words, numbers spelled out, e.g. "ninety-six hundred");
-    spoken only if a Piper voice is installed (see the health-video skill).
     actions: 3 quests of {title, target}; title at most 6 words, target measurable from next month's export.
     The MP4 takes about a minute. Returns the paths; publish the HTML as an artifact."""
-    story = {"actions": actions, "headline": headline, "captions": captions, "narration": narration, "trip_labels": trip_labels}
+    story = {"actions": actions, "headline": headline, "captions": captions, "trip_labels": trip_labels}
     payload = video.build_payload(month, story)
     try:
         res = video.render(payload, mp4_out=video.MP4_OUT if mp4 else None)
-    except RuntimeError as e:  # no browser or voice: still give the page
-        payload.pop("narration", None)
+    except RuntimeError as e:  # no browser or ffmpeg: still give the page
         res = video.render(payload, mp4_out=None)
         res["mp4_error"] = str(e)
     out = {k: (str(v.resolve()) if isinstance(v, Path) else v) for k, v in res.items()}

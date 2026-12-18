@@ -12,8 +12,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# MP4 export of the monthly highlights: headless Chromium, a bundled ffmpeg and a local Piper voice
-video = ["playwright>=1.48", "imageio-ffmpeg>=0.5", "piper-tts>=1.2"]
+# MP4 export of the monthly highlights: headless Chromium and a bundled ffmpeg
+video = ["playwright>=1.48", "imageio-ffmpeg>=0.5"]
 
 [project.urls]
 Repository = "https://github.com/mo-debugs/samsung-health-analytics-plugin"

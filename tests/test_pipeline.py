@@ -104,7 +104,7 @@ def test_pipeline(export, monkeypatch, tmp_path):
     assert json.loads(page.split("const D = ", 1)[1].split(";\nconst $", 1)[0])["headline"] == "h"
     auto = video.auto_story(vp)
     assert auto["captions"]["steps"].startswith("Steps")
-    assert "narration" in auto and auto["headline"].startswith("March")
+    assert len(auto["actions"]) <= 3 and auto["headline"].startswith("March")
 
 def test_refresh_from_inbox(export, monkeypatch, tmp_path):
     from shealth import pipeline

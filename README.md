@@ -22,7 +22,7 @@ This repo loads your export into a local DuckDB database and gives Claude an MCP
 - **Trips detected automatically** from the timezone your phone reported. No location data needed. Each trip is compared with the 30 home days before it, and travel days are left out of the comparisons.
 - **A 24-hour movement clock** showing when in the day you walk.
 - **A dashboard artifact** with three actions for the next 30 days, written by Claude from your numbers.
-- **A 30-second retro monthly video**: this month against last month, styled like a 16-bit RPG with a short voice-over, as an animated artifact and a vertical MP4 you can post on WhatsApp.
+- **A 30-second retro monthly video**: this month against last month, styled like a 16-bit RPG, as an animated artifact and a vertical MP4 you can post on WhatsApp.
 
 ## How it works
 
@@ -161,18 +161,12 @@ An export that was already loaded is skipped, and a file that is still syncing i
 
 ## Monthly highlights video
 
-Say **"Make my monthly video."** Claude compares the latest complete month with the month before and writes the dialogue and a short narration. The video is drawn like a 16-bit handheld RPG: pixel icons, a day and night landscape, stat bars and a typed dialogue box. You get:
+Say **"Make my monthly video."** Claude compares the latest complete month with the month before and writes the dialogue and three quests. The video is drawn like a 16-bit handheld RPG: pixel icons, a day and night landscape, stat bars and a typed dialogue box. You get:
 
 - `data/highlights.html`: the video as a page that plays in the browser, published as an artifact.
-- `data/highlights.mp4`: about 32 seconds, 1080x1920, H.264 with AAC narration and no music, ready to post on WhatsApp.
+- `data/highlights.mp4`: about 32 seconds, 1080x1920, H.264, silent (no voice, no music), ready to post on WhatsApp.
 
-The design is one HTML file (`src/shealth/templates/highlights.html`) whose `seek(t)` function draws any moment of the video. The MP4 is made by stepping a headless Chromium through every frame and piping the screenshots to ffmpeg; the narration is spoken by a local [Piper](https://github.com/rhasspy/piper) voice. All of it runs on your machine and takes about a minute. The dev container installs Chromium; the voice is a separate download because of its licence (CC BY-NC-SA):
-
-```sh
-scripts/get-voice.sh                               # Piper "Ryan" voice into data/voices/
-```
-
-Outside the dev container:
+The design is one HTML file (`src/shealth/templates/highlights.html`) whose `seek(t)` function draws any moment of the video. The MP4 is made by stepping a headless Chromium through every frame and piping the screenshots to ffmpeg. All of it runs on your machine and takes about a minute. The dev container installs Chromium. Outside it:
 
 ```sh
 uv sync --extra video
@@ -180,7 +174,7 @@ uv run playwright install chromium
 uv run shealth-video --story story.json          # or --no-mp4 for the page only; --month 2026-11
 ```
 
-With [Monthly autopilot](#monthly-autopilot), `shealth-refresh --video` renders it after each refresh with `--auto-story`: the dialogue, narration and three month-over-month quests come from the numbers, no Claude session needed.
+With [Monthly autopilot](#monthly-autopilot), `shealth-refresh --video` renders it after each refresh with `--auto-story`: the dialogue and three month-over-month quests come from the numbers, no Claude session needed.
 
 ## Notes and limits
 
@@ -198,7 +192,7 @@ Everything runs on your computer. Nothing is uploaded by the plugin.
 - **Start-of-session hook** (`hooks/monthly_check.py`, Python standard library): looks in the inbox folder and `~/Downloads` for a new Samsung export. If one arrived, it starts `shealth-refresh` in the background; if your data is 30+ days old, it adds a one-line reminder (at most once a week). Otherwise it prints nothing.
 - **Inbox setup** (`setup_inbox`): creates a `Samsung Health` folder in your cloud drive's local folder and saves its path in `~/.samsung-health/inbox.json`. Your cloud drive app syncs it as usual; the plugin never talks to the cloud service.
 - **Story text**: by default a template, with no model call. With `--story claude` (opt-in), one `claude -p` call sends the 1 KB `brief.json` (metric averages and % changes, no raw data) to Claude.
-- **Video** (optional): needs `uv sync --extra video` and `uv run playwright install chromium`, which download Chromium. The narration voice is downloaded from GitHub by `scripts/get-voice.sh` only if you run it.
+- **Video** (optional): needs `uv sync --extra video` and `uv run playwright install chromium`, which download Chromium.
 - **Installing** the Python dependencies with uv downloads them from PyPI at the versions pinned in `uv.lock`.
 
 Samsung and Samsung Health are trademarks of Samsung Electronics. This project is independent and not affiliated with or endorsed by Samsung.
