@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Google+Sans+Code:wght@400;500;600&family=Google+Sans+Flex:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500;600&display=swap">
 <style>
 /* Layout: summary strip first, then the 24h clock as the hero, then the scorecard,
    month-by-month small multiples, the day calendar, sleep and plan.
@@ -42,10 +42,10 @@
   /* shape and type */
   --radius: 8px;
   --shadow: 3px 3px 0 rgba(35, 38, 43, .07);
-  --display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --display: "Google Sans", system-ui, -apple-system, "Segoe UI", sans-serif;   /* headlines and big numbers */
   --body: "Google Sans Code", ui-monospace, "SF Mono", Menlo, monospace;   /* labels, tables, numbers, nav */
   --mono: "Google Sans Code", ui-monospace, "SF Mono", Menlo, monospace;
-  --prose: "Google Sans Flex", system-ui, -apple-system, "Segoe UI", sans-serif;  /* sentences; set to var(--body) for all mono */
+  --prose: "Google Sans", system-ui, -apple-system, "Segoe UI", sans-serif;  /* sentences; set to var(--body) for all mono */
 }
 /* night paper: used when the device is in dark mode */
 @media (prefers-color-scheme: dark) {
@@ -90,8 +90,8 @@ body {
 }
 .wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 24px; }
 h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
-h1 { font-size: clamp(30px, 4.8vw, 52px); line-height: 1.06; font-weight: 600; letter-spacing: -.015em; max-width: 22ch; }
-h2 { font-size: 24px; font-weight: 600; letter-spacing: -.005em; line-height: 1.15; }
+h1 { font-size: clamp(30px, 4.6vw, 50px); line-height: 1.08; font-weight: 600; letter-spacing: -.025em; max-width: 22ch; }
+h2 { font-size: 22px; font-weight: 600; letter-spacing: -.015em; line-height: 1.2; }
 h3 { font-size: 15px; font-weight: 500; font-family: var(--body); }
 p { margin: 0; }
 .eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -114,7 +114,7 @@ header.top { display: grid; gap: 14px; padding-block: 8px 6px; }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .tile { background: var(--surface); border: 1px solid var(--hair); border-top: 3px solid var(--tone, var(--axis)); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; display: grid; gap: 6px; align-content: start; }
 .tile .label { color: var(--ink-2); font-size: 13px; }
-.tile .big { font: 600 38px/1 var(--display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.tile .big { font: 600 38px/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .tile .from { color: var(--muted); font-size: 12.5px; }
 
 .status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; width: fit-content; }
@@ -178,7 +178,7 @@ html { scroll-padding-top: 72px; }
 
 .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .action { border: 1px solid var(--hair); border-left: 3px solid var(--p1); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; align-content: start; background: var(--bg); }
-.action h3 { font: 600 19px/1.25 var(--display); }
+.action h3 { font: 600 18px/1.3 var(--display); letter-spacing: -.01em; }
 .action p { color: var(--ink-2); font: 14.5px/1.5 var(--prose); }
 .action .target { font: 500 12.5px/1.4 var(--mono); color: var(--ink); border-top: 1px dashed var(--axis); padding-top: 8px; }
 .tag { font: 500 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
