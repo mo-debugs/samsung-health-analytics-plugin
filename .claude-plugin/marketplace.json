@@ -7,8 +7,7 @@
     {
       "name": "samsung-health-analytics",
       "source": "./",
-      "description": "Samsung Health export to a monthly report, highlights video, trends, period comparisons and trips, all computed locally.",
-      "version": "0.2.0"
+      "description": "Samsung Health export to a monthly report, highlights video, trends, period comparisons and trips, all computed locally."
     }
   ],
   "description": "Samsung Health analytics for Claude: local monthly report, highlights video and trends from your own export."

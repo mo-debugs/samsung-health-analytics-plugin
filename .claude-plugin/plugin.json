@@ -1,6 +1,5 @@
 {
   "name": "samsung-health-analytics",
-  "version": "0.2.0",
   "description": "Your Samsung Health export, analysed on your own computer: a monthly report against the month before, a 20-second highlights video, trends, period comparisons and trips. Export on the phone, share it to your cloud drive, and the report builds itself. Not affiliated with Samsung.",
   "author": {
     "name": "mo-debugs"
