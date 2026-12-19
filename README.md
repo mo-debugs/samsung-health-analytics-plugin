@@ -102,13 +102,15 @@ Samsung Health has no cloud API, so the export itself still starts on the phone:
    - **Your data is more than 30 days old:** Claude reminds you to export, with the Share steps for your drive, at most once a week.
    - **Otherwise:** it prints nothing, so it adds no tokens to your session.
 
-Each refresh writes three files to `~/.samsung-health/`:
+Each refresh writes these files to `~/.samsung-health/`:
 
 | File | What it is |
 |---|---|
 | `dashboard.html` | The report: latest periods side by side, month-by-month trends, trips, three actions |
 | `brief.json` | The highlights: every metric for both periods with % change and effect size, last month vs the 3 before, trips, and the story text |
-| `highlights.mp4` | A 20-second video of the latest full month against the month before (needs `uv sync --extra video`; skipped otherwise) |
+| `highlights.mp4` | A 20-second video of the latest full month against the month before (Playwright and ffmpeg come with the plugin; Chromium downloads itself on the first video) |
+| `report-quarter.html` (and `-month`, `-half`, `-year`) | The same report for each period you chose at setup: the latest full quarter against the one before, and so on |
+| `highlights-quarter.mp4` (and `-half`, `-year`) | The video for each longer period you chose, made once the period is complete |
 
 ### Keeping it cheap
 
@@ -176,11 +178,10 @@ You get:
 - `data/highlights.html`: the video as a page that plays in the browser, published as an artifact.
 - `data/highlights.mp4`: about 20 seconds, 1080x1920, H.264 with AAC sound effects (no voice, no music), ready to post on WhatsApp.
 
-The design is one HTML file (`src/shealth/templates/highlights.html`) whose `seek(t)` function draws any moment of the video. The MP4 is made by stepping a headless Chromium through every frame and piping the screenshots to ffmpeg. The sound effects are synthesized on your machine (`src/shealth/sfx.py`, standard library only) from the moments the page records: scene changes, panels landing, counters ticking, letters typing. Each cue kind keeps one pitch, so nothing forms a tune. All of it runs on your machine and takes about a minute. The dev container installs Chromium. Outside it:
+The design is one HTML file (`src/shealth/templates/highlights.html`) whose `seek(t)` function draws any moment of the video. The MP4 is made by stepping a headless Chromium through every frame and piping the screenshots to ffmpeg. The sound effects are synthesized on your machine (`src/shealth/sfx.py`, standard library only) from the moments the page records: scene changes, panels landing, counters ticking, letters typing. Each cue kind keeps one pitch, so nothing forms a tune. All of it runs on your machine and takes about a minute. The plugin installs Playwright and ffmpeg with its other dependencies, and the first video downloads Playwright's Chromium once. From a checkout:
 
 ```sh
 uv sync --extra video
-uv run playwright install chromium
 uv run shealth-video --story story.json --theme space   # --no-mp4: page only; --no-sound
 uv run shealth-video --auto-story --kind quarter           # latest full quarter vs the one before
 uv run shealth-video --auto-story --period 2026-H2         # also 2026-Q3, 2026, and --vs 2025-Q3
@@ -204,7 +205,7 @@ Everything runs on your computer. Nothing is uploaded by the plugin.
 - **Start-of-session hook** (`hooks/monthly_check.py`, Python standard library): looks in the inbox folder and `~/Downloads` for a new Samsung export. If one arrived, it starts `shealth-refresh` in the background; if your data is 30+ days old, it adds a one-line reminder (at most once a week). Otherwise it prints nothing.
 - **Inbox setup** (`setup_inbox`): creates a `Samsung Health` folder in your cloud drive's local folder and saves its path in `~/.samsung-health/inbox.json`. Your cloud drive app syncs it as usual; the plugin never talks to the cloud service.
 - **Story text**: by default a template, with no model call. With `--story claude` (opt-in), one `claude -p` call sends the 1 KB `brief.json` (metric averages and % changes, no raw data) to Claude.
-- **Video** (optional): needs `uv sync --extra video` and `uv run playwright install chromium`, which download Chromium.
+- **Video**: the plugin installs Playwright and a bundled ffmpeg from PyPI; the first video downloads Playwright's Chromium from the Playwright CDN. Nothing is uploaded.
 - **Installing** the Python dependencies with uv downloads them from PyPI at the versions pinned in `uv.lock`.
 
 Samsung and Samsung Health are trademarks of Samsung Electronics. This project is independent and not affiliated with or endorsed by Samsung.

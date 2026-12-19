@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from datetime import date, datetime, timedelta
 from importlib.resources import files
@@ -130,15 +131,9 @@ def _period(key: str) -> dict:
             "days_in_month": (end - start).days + 1}
 
 
-def build_payload(month: str | None = None, story: dict | None = None, theme: str | None = None,
-                  kind: str | None = None, vs: str | None = None) -> dict:
-    """Everything the highlights video shows. month: a period key (YYYY-MM, YYYY-Q3, YYYY-H2 or YYYY),
-    default the latest complete period of `kind` (month). vs: the period to compare with, default the one
-    just before (Q3 vs Q2, H2 vs H1, 2026 vs 2025); any key of the same kind, e.g. 2025-Q3 for year over year."""
-    theme = theme or default_theme()
-    if theme not in THEMES:
-        raise ValueError(f"unknown theme {theme!r}, choose one of {', '.join(THEMES)}")
-    key = month or default_period(kind or default_kind())
+def period_pair(key: str | None = None, vs: str | None = None, kind: str | None = None) -> tuple[dict, dict]:
+    """(current, previous) calendar periods: key or the latest complete period of kind, against vs or the one before."""
+    key = key or default_period(kind or default_kind())
     kind, start, _ = parse_period(key)
     cur = _period(key)
     prev = _period(vs or period_key(kind, start - timedelta(1)))
@@ -148,6 +143,19 @@ def build_payload(month: str | None = None, story: dict | None = None, theme: st
         raise ValueError(f"vs must be a period before {key}")
     if cur["short"] == prev["short"]:  # same quarter or month in two years: say which year
         cur["short"], prev["short"] = (f"{x['short']} '{str(x['start'])[2:4]}" for x in (cur, prev))
+    return cur, prev
+
+
+def build_payload(month: str | None = None, story: dict | None = None, theme: str | None = None,
+                  kind: str | None = None, vs: str | None = None) -> dict:
+    """Everything the highlights video shows. month: a period key (YYYY-MM, YYYY-Q3, YYYY-H2 or YYYY),
+    default the latest complete period of `kind` (month). vs: the period to compare with, default the one
+    just before (Q3 vs Q2, H2 vs H1, 2026 vs 2025); any key of the same kind, e.g. 2025-Q3 for year over year."""
+    theme = theme or default_theme()
+    if theme not in THEMES:
+        raise ValueError(f"unknown theme {theme!r}, choose one of {', '.join(THEMES)}")
+    cur, prev = period_pair(month, vs, kind)
+    kind = cur["kind"]
     periods = [prev, cur]
     con = an.connect()
     n_cur = con.execute("select count(*) from daily where day between ? and ?", [cur["start"], cur["end"]]).fetchone()[0]
@@ -288,8 +296,16 @@ def _ffmpeg() -> str:
 
 
 def _browser(pw):
-    launch = {"executable_path": os.environ["SHEALTH_CHROMIUM"]} if os.environ.get("SHEALTH_CHROMIUM") else {}
-    return pw.chromium.launch(**launch)
+    if os.environ.get("SHEALTH_CHROMIUM"):
+        return pw.chromium.launch(executable_path=os.environ["SHEALTH_CHROMIUM"])
+    try:
+        return pw.chromium.launch()
+    except Exception as e:  # noqa: BLE001 - first video on this computer: fetch Playwright's Chromium once
+        if "playwright install" not in str(e) and "Executable doesn't exist" not in str(e):
+            raise
+        subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        return pw.chromium.launch()
 
 
 def _open(browser, html_path: Path):

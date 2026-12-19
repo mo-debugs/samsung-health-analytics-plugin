@@ -23,6 +23,8 @@
         "run",
         "--quiet",
         "--frozen",
+        "--extra",
+        "video",
         "--directory",
         "${CLAUDE_PLUGIN_ROOT}",
         "shealth-mcp"

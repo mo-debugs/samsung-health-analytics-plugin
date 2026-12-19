@@ -137,6 +137,12 @@ def test_pipeline(export, monkeypatch, tmp_path):
     with pytest.raises(ValueError):
         prefs.save(video_every=["weekly"], home=an.HOME)
 
+    # calendar reports use the same period keys, and leave the saved periods alone afterwards
+    rep = dashboard.build_payload(period="2025-03", vs="2025-01")
+    assert [p["name"] for p in rep["periods"]] == ["January 2025", "March 2025"]
+    assert rep["report_period"] == {"kind": "month", "key": "2025-03", "vs": "2025-01"}
+    assert [p["name"] for p in dashboard.build_payload()["periods"]] == ["A", "B"]
+
     # sound effects: deterministic, the right length, never louder than full scale
     import wave
     from shealth import sfx

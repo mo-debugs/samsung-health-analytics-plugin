@@ -144,9 +144,27 @@ def render_outputs(story: str = "keep", video: bool = False, cadence: str = "mon
     brief_path = an.HOME / ("brief.json" if cadence == "monthly" else "brief-weekly.json")
     brief_path.write_text(json.dumps({**st.brief(payload), "story": text}, indent=2))
     res = {"dashboard": str(path), "highlights": str(brief_path), "story": how}
+    if cadence == "monthly":
+        res["reports"] = render_period_reports()
     if video:
         res["video"] = render_video(text) if cadence == "monthly" else "skipped: the video covers a full month or more"
     return res
+
+
+def render_period_reports() -> dict:
+    """One calendar report per period the user chose at setup (report-month.html, report-quarter.html, ...):
+    the latest complete month, quarter, half year or year against the one before, template story, 0 tokens."""
+    from . import prefs
+    out = {}
+    for kind in prefs.load(an.HOME)["video_every"]:
+        try:
+            payload = dashboard.build_payload(kind=kind)
+        except ValueError as e:
+            out[kind] = f"skipped: {e}"
+            continue
+        payload = {**st.auto_story(payload), **payload}
+        out[kind] = str(dashboard.render(payload, an.HOME / f"report-{kind}.html"))
+    return out
 
 
 VIDEO_STATE = "videos.json"

@@ -239,9 +239,10 @@ def refresh_from_inbox(cadence: str = "monthly", video: bool = True) -> dict:
 
 
 @tool
-def dashboard_payload() -> dict:
-    """Everything the dashboard renders, including precomputed `signals` and `trips`. Read this before writing the story."""
-    return dashboard.build_payload()
+def dashboard_payload(period: str | None = None, kind: str | None = None, vs: str | None = None) -> dict:
+    """Everything the dashboard renders, including precomputed `signals` and `trips`. Read this before writing the story.
+    period / kind / vs: a calendar report (as in render_dashboard) instead of the saved periods."""
+    return dashboard.build_payload(period=period, kind=kind, vs=vs)
 
 
 @tool
@@ -254,8 +255,12 @@ def story_brief() -> dict:
 @tool
 def render_dashboard(actions: list[dict], headline: str | None = None, subtitle: str | None = None,
                      callouts: list[dict] | None = None, travel_note: str | None = None,
-                     trip_labels: list[dict] | None = None, return_html: bool = False) -> dict:
+                     trip_labels: list[dict] | None = None, period: str | None = None, kind: str | None = None,
+                     vs: str | None = None, return_html: bool = False) -> dict:
     """Render the single-file dashboard with the story you wrote from the payload.
+    By default it compares the saved periods and writes dashboard.html. For a calendar report pass period
+    (YYYY-MM, YYYY-Q3, YYYY-H2, YYYY) or kind (month, quarter, half, year: the latest complete one), and
+    optionally vs (e.g. 2025-Q3); it writes report-<kind>.html. Read dashboard_payload with the same arguments first.
     actions: 3 items of {title, detail, metric, target}, each grounded in a payload number.
     headline: one sentence, the most important finding. subtitle: one line of context.
     callouts: labels on the 24h clock, e.g. [{"hour": 6, "text": "Morning run"}], only for causes the user confirmed.
@@ -265,8 +270,12 @@ def render_dashboard(actions: list[dict], headline: str | None = None, subtitle:
     Returns the file path; set return_html=True when the client cannot read local files (e.g. Claude Desktop)."""
     story = {"actions": actions, "headline": headline, "subtitle": subtitle, "callouts": callouts,
              "travel_note": travel_note, "trip_labels": trip_labels}
-    save_story(story)  # an unattended `shealth-refresh` keeps the plan on the page
-    path = dashboard.render(dashboard.build_payload(story)).resolve()
+    if period or kind or vs:
+        payload = dashboard.build_payload(story, period=period, kind=kind, vs=vs)
+        path = dashboard.render(payload, an.HOME / f"report-{payload['report_period']['kind']}.html").resolve()
+    else:
+        save_story(story)  # an unattended `shealth-refresh` keeps the plan on the page
+        path = dashboard.render(dashboard.build_payload(story)).resolve()
     out = {"path": str(path)}
     if path.is_relative_to(Path.cwd()):
         # in the dev container this is the same path on the host, relative to the repo

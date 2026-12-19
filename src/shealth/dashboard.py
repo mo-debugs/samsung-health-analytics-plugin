@@ -44,8 +44,19 @@ def _signals(cmp: dict, hourly: dict, monthly: list[dict]) -> dict:
 STORY_KEYS = ("headline", "subtitle", "actions", "callouts", "travel_note", "trip_labels")
 
 
-def build_payload(story: dict | None = None, cadence: str = "monthly") -> dict:
-    """story: the personal layer Claude writes (see STORY_KEYS); everything else is computed."""
+def build_payload(story: dict | None = None, cadence: str = "monthly", period: str | None = None,
+                  vs: str | None = None, kind: str | None = None) -> dict:
+    """story: the personal layer Claude writes (see STORY_KEYS); everything else is computed.
+    period / kind / vs: a calendar report instead of the saved periods, e.g. period="2026-Q3" (vs Q2),
+    kind="year" (latest full year vs the one before), vs="2025-Q3" (year over year). Same keys as the video."""
+    if period or kind or vs:
+        from . import video
+        cur, prev = video.period_pair(period, vs, kind)
+        an.FORCE_PERIODS = [an._period(p["label"], p["start"], p["end"]) for p in (prev, cur)]
+        try:
+            return {**build_payload(story, cadence), "report_period": {"kind": cur["kind"], "key": cur["key"], "vs": prev["key"]}}
+        finally:
+            an.FORCE_PERIODS = None
     story = {k: v for k, v in (story or {}).items() if k in STORY_KEYS and v}
     cmp = an.compare_periods()
     hourly = an.hourly_profile()
@@ -88,8 +99,17 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Render the Samsung Health trends dashboard to a single HTML file")
     p.add_argument("--story", type=Path, help=f"JSON file with any of {', '.join(STORY_KEYS)}")
     p.add_argument("-o", "--out", type=Path, default=OUT)
+    p.add_argument("--period", help="a calendar report: YYYY-MM, YYYY-Q1..Q4, YYYY-H1/H2 or YYYY (default: the saved periods)")
+    p.add_argument("--kind", choices=["month", "quarter", "half", "year"], help="the latest complete one of these")
+    p.add_argument("--vs", help="compare with this period instead of the one before (e.g. 2025-Q3)")
+    p.add_argument("--auto-story", action="store_true", help="fill the headline and plan from the numbers (0 tokens)")
     args = p.parse_args(argv)
-    print(render(build_payload(json.loads(args.story.read_text()) if args.story else None), args.out))
+    payload = build_payload(json.loads(args.story.read_text()) if args.story else None,
+                            period=args.period, vs=args.vs, kind=args.kind)
+    if args.auto_story:
+        from . import story as st
+        payload = {**st.auto_story(payload), **payload}
+    print(render(payload, args.out))
 
 
 if __name__ == "__main__":

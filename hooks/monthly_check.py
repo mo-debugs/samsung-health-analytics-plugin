@@ -72,7 +72,7 @@ def main() -> None:
     root = os.environ.get("CLAUDE_PLUGIN_ROOT")
     uv = shutil.which("uv")
     if found and found[1] > loaded_at and now - found[1] > SETTLED_S and root and uv:
-        cmd = [uv, "run", "--quiet", "--frozen", "--directory", root, "shealth-refresh",
+        cmd = [uv, "run", "--quiet", "--frozen", "--extra", "video", "--directory", root, "shealth-refresh",
                "--story", os.environ.get("SHEALTH_STORY", "auto"), "--video",
                "--cadence", os.environ.get("SHEALTH_CADENCE", "monthly")]
         if os.environ.get("SHEALTH_THEN"):
