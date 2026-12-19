@@ -43,6 +43,11 @@ SYSTEM = (
 )
 
 
+
+def _lower(label: str) -> str:
+    """'Sleeping HRV' -> 'sleeping HRV': lower-case the words, keep acronyms."""
+    return " ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in label.split())
+
 def _fmt(metric: str, v: float | None) -> str:
     if v is None:
         return "n/a"
@@ -96,12 +101,12 @@ def auto_story(payload: dict) -> dict:
     actions = []
     for m in declines:
         k = m["metric"]
-        actions.append({"title": f"Win back your {m['label'].lower()}", "metric": k, "target": _fmt(k, m[a]["mean"]),
+        actions.append({"title": f"Win back your {_lower(m['label'])}", "metric": k, "target": _fmt(k, m[a]["mean"]),
                         "detail": f"{m['label']} averaged {_fmt(k, m[b]['mean'])} in {b}, against {_fmt(k, m[a]['mean'])} in {a}. "
                                   f"Aim to get back to {_fmt(k, m[a]['mean'])} over the next 30 days."})
     for m in wins:
         k = m["metric"]
-        actions.append({"title": f"Keep your {m['label'].lower()}", "metric": k, "target": _fmt(k, m[b]["mean"]),
+        actions.append({"title": f"Keep your {_lower(m['label'])}", "metric": k, "target": _fmt(k, m[b]["mean"]),
                         "detail": f"{m['label']} improved to {_fmt(k, m[b]['mean'])} from {_fmt(k, m[a]['mean'])}. Hold it there for the next 30 days."})
     t = payload["trips"]
     story = {"headline": headline, "subtitle": f"{a} vs {b}, home days only.", "actions": actions[:3]}
