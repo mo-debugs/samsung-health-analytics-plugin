@@ -7,7 +7,7 @@ description: Load a Samsung Health export into the local database and choose wha
 
 ## Get the export (one-time setup, no paths to type)
 
-Call `setup_inbox`. It finds the cloud drive on this computer (Google Drive, OneDrive, Dropbox or iCloud Drive), makes a `Samsung Health` folder there and remembers it. `~/Downloads` is always checked as well.
+Call `setup_inbox`. The first time it returns `options`: the cloud drives synced on this computer (Google Drive, OneDrive, Dropbox, iCloud Drive) plus "Downloads only". Ask the user which one they use. Never pick for them. Then call `setup_inbox` with `drive` set to their answer: it makes a `Samsung Health` folder in that drive's local folder and remembers it. The plugin never signs in to the drive; the drive's own app syncs the folder. `~/Downloads` is always checked as well. To change it later, call `setup_inbox` with another `drive`.
 
 Tell the user its `phone_steps` in one or two lines, for example: "On your phone: Samsung Health > profile > Settings > Download personal data. When it's done, tap Share and save it to Google Drive > Samsung Health. That's the only step, every month." Android phones have no iCloud Drive app, so if `provider` is iCloud Drive, suggest emailing or Quick Sharing the zip to this computer instead. If no cloud drive was found, Downloads is the easy path.
 

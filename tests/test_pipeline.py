@@ -248,3 +248,21 @@ def test_export_freshness(tmp_path):
     with zipfile.ZipFile(plain, "w") as f:
         f.writestr("com.samsung.shealth.sleep.20261023230600.csv", "x")
     assert ib.export_date(plain) == date(2026, 10, 23)
+
+
+def test_inbox_choice(tmp_path, monkeypatch):
+    from shealth import inbox as ib
+    user = tmp_path / "user"
+    (user / "Google Drive" / "My Drive").mkdir(parents=True)
+    (user / "Library" / "Mobile Documents" / "com~apple~CloudDocs").mkdir(parents=True)
+    monkeypatch.setenv("SHEALTH_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("SHEALTH_INBOX", raising=False)
+    # nothing is created in a cloud drive until the user picks one
+    assert ib.resolve(user_home=user)[1] == "local" and not ib.chosen()
+    assert not (user / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Samsung Health").exists()
+    assert ib.options(user) == ["Google Drive", "iCloud Drive", "Downloads only"]
+    path, provider = ib.choose("Google Drive", user)
+    assert provider == "Google Drive" and path.is_dir() and ib.resolve(user_home=user) == (path, "Google Drive")
+    assert ib.choose("Downloads only", user)[1] == "local"
+    with pytest.raises(ValueError):
+        ib.choose("OneDrive", user)

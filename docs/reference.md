@@ -8,7 +8,7 @@ Once a month you export from the phone. The plugin does the rest in the backgrou
 
 Samsung Health has no cloud API, so the export itself still starts on the phone: Samsung Health > Settings > **Download personal data**, then **Share** it to your cloud drive. That is the only manual step.
 
-1. **The export reaches your computer on its own.** On first use, Claude calls `setup_inbox`. It finds the cloud drive already syncing on your computer and makes a `Samsung Health` folder in it, so you never type a path:
+1. **The export reaches your computer on its own.** On first use, Claude asks which of the cloud drives syncing on your computer you use (or Downloads only) and makes a `Samsung Health` folder in the one you pick, so you never type a path. The plugin only reads that local synced folder; it never signs in to the drive:
 
    | Cloud drive | Folder it uses |
    |---|---|
@@ -67,7 +67,7 @@ An export that was already loaded is skipped, and a file that is still syncing i
 
 | Tool | What it does |
 |---|---|
-| `setup_inbox` | Find the cloud drive, make its `Samsung Health` folder, return the phone steps |
+| `setup_inbox` | List the cloud drives on this computer; with `drive`, make the `Samsung Health` folder in the one the user picked and return the phone steps |
 | `ingest_export` | Load an export zip or folder (replaces the previous load); with no path, the newest one in the inbox or Downloads |
 | `set_periods` | Save the two periods to compare |
 | `overview` | Date range and data coverage per metric |
@@ -127,7 +127,7 @@ Everything runs on your computer. Nothing is uploaded by the plugin.
 
 - **MCP server** (`uv run --frozen shealth-mcp`): reads your export and keeps a DuckDB database in `~/.samsung-health/`. Claude sees only aggregates (averages, counts, comparisons), never raw rows.
 - **Start-of-session hook** (`hooks/monthly_check.py`, Python standard library): looks in the inbox folder and `~/Downloads` for a new Samsung export. If one arrived, it starts `shealth-refresh` in the background; if your data is older than your chosen period, it adds a one-line reminder (at most once a week). Otherwise it prints nothing.
-- **Inbox setup** (`setup_inbox`): creates a `Samsung Health` folder in your cloud drive's local folder and saves its path in `~/.samsung-health/inbox.json`. Your cloud drive app syncs it as usual; the plugin never talks to the cloud service.
+- **Inbox setup** (`setup_inbox`): creates a `Samsung Health` folder in the local folder of the cloud drive you pick (nothing until you pick) and saves its path in `~/.samsung-health/inbox.json`. Your cloud drive app syncs it as usual; the plugin never talks to the cloud service.
 - **Story text**: by default a template, with no model call. With `--story claude` (opt-in), one `claude -p` call sends the 1 KB `brief.json` (metric averages and % changes, no raw data) to Claude.
 - **Video**: the plugin installs Playwright and a bundled ffmpeg from PyPI; the first video downloads Playwright's Chromium from the Playwright CDN. Nothing is uploaded.
 - **Installing** the Python dependencies with uv downloads them from PyPI at the versions pinned in `uv.lock`.

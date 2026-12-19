@@ -29,8 +29,11 @@ def test_google_drive_folder_is_created_and_remembered(_isolated_home):
     drive.mkdir(parents=True)
     (_isolated_home / "Dropbox").mkdir()
     assert [n for n, _ in ib.cloud_roots()] == ["Google Drive", "Dropbox"]
+    # no drive is picked for the user
+    assert ib.resolve()[1] == "local" and not ib.chosen() and not (drive / "Samsung Health").exists()
+    assert ib.options() == ["Google Drive", "Dropbox", "Downloads only"]
 
-    path, provider = ib.resolve(create=True)
+    path, provider = ib.choose("Google Drive")
     assert (provider, path) == ("Google Drive", drive / "Samsung Health") and path.is_dir()
     assert "Share the export to Google Drive > Samsung Health" in ib.share_hint(path, provider)
     saved = json.loads((_isolated_home / ".samsung-health" / "inbox.json").read_text())
@@ -76,7 +79,7 @@ def test_hook_reminder_names_the_drive(_isolated_home):
     db.write_text("")
     os.utime(db, (time.time() - 40 * 86400,) * 2)
     (_isolated_home / "OneDrive").mkdir()
-    ib.resolve(create=True)
+    ib.choose("OneDrive")
     root = Path(__file__).resolve().parent.parent
     env = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(root)}
     out = subprocess.run([sys.executable, str(root / "hooks" / "monthly_check.py")], env=env,
@@ -92,6 +95,8 @@ def test_setup_inbox_tool(_isolated_home):
     from shealth import server
     (_isolated_home / "OneDrive").mkdir()
     _zip(_isolated_home / "Downloads" / "samsunghealth_me_20250401.zip")
-    res = server.setup_inbox()
+    first = server.setup_inbox()
+    assert first["options"] == ["OneDrive", "Downloads only"] and not (_isolated_home / "OneDrive" / "Samsung Health").exists()
+    res = server.setup_inbox(drive="OneDrive")
     assert res["provider"] == "OneDrive" and Path(res["inbox"]).is_dir()
     assert res["export_waiting"] == "samsunghealth_me_20250401.zip" and "OneDrive" in res["phone_steps"]

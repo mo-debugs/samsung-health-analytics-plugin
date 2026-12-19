@@ -5,9 +5,11 @@ Standard library only: the SessionStart hook imports this with plain `python3`.
 The inbox is, in order:
 1. `$SHEALTH_INBOX`, if set;
 2. the folder chosen at setup, saved in `$SHEALTH_HOME/inbox.json`;
-3. a `Samsung Health` folder in the first cloud drive found on this computer (Google Drive,
-   OneDrive, Dropbox, iCloud Drive), created if needed, so the phone can Share the export there;
+3. a `Samsung Health` folder the user already made in a cloud drive on this computer (Google Drive,
+   OneDrive, Dropbox, iCloud Drive);
 4. `$SHEALTH_HOME/inbox`.
+
+Nothing is created in a cloud drive until the user picks that drive at setup (`choose`).
 
 `~/Downloads` is checked as well, for people who email or Quick Share the export to themselves.
 There only Samsung exports are picked up: zips and folders named `samsunghealth_*`, or zips whose
@@ -110,8 +112,9 @@ def _saved(h: Path) -> dict | None:
 def resolve(create: bool = False, user_home: Path | None = None) -> tuple[Path, str]:
     """The inbox folder and where it lives ("SHEALTH_INBOX", "Google Drive", ..., or "local").
 
-    With `create`, makes the folder and remembers the choice so it stays put even if another
-    cloud drive is installed later."""
+    Never picks a cloud drive on its own: without a saved choice it uses a `Samsung Health` folder the
+    user already made in a cloud drive, else the local inbox. With `create`, makes that folder.
+    The user picks a drive with `choose`, which is remembered."""
     if os.environ.get("SHEALTH_INBOX"):
         p = Path(os.environ["SHEALTH_INBOX"]).expanduser()
         if create:
@@ -123,15 +126,46 @@ def resolve(create: bool = False, user_home: Path | None = None) -> tuple[Path, 
         return Path(saved["path"]), saved.get("provider", "local")
     roots = cloud_roots(user_home)
     # an existing Samsung Health folder in any cloud drive wins: the user may have made it on the phone
-    choice = next(((n, r / FOLDER_NAME) for n, r in roots if (r / FOLDER_NAME).is_dir()), None)
-    if choice is None:
-        choice = (roots[0][0], roots[0][1] / FOLDER_NAME) if roots else ("local", h / "inbox")
-    provider, path = choice
-    if create:
+    provider, path = next(((n, r / FOLDER_NAME) for n, r in roots if (r / FOLDER_NAME).is_dir()), ("local", h / "inbox"))
+    if create:  # make the folder, but leave the choice to the user (setup_inbox asks)
         path.mkdir(parents=True, exist_ok=True)
-        h.mkdir(parents=True, exist_ok=True)
-        (h / CONFIG).write_text(json.dumps({"path": str(path), "provider": provider}, indent=2))
     return path, provider
+
+
+def _save(h: Path, path: Path, provider: str) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    h.mkdir(parents=True, exist_ok=True)
+    (h / CONFIG).write_text(json.dumps({"path": str(path), "provider": provider}, indent=2))
+
+
+DOWNLOADS_ONLY = "Downloads only"
+
+
+def chosen(h: Path | None = None) -> bool:
+    """Whether the user has picked where exports go (or set $SHEALTH_INBOX)."""
+    return bool(os.environ.get("SHEALTH_INBOX") or _saved(h or home()))
+
+
+def options(user_home: Path | None = None) -> list[str]:
+    """What setup offers: the cloud drives synced on this computer, then Downloads only."""
+    names = [n for n, _ in cloud_roots(user_home)]
+    return list(dict.fromkeys(names)) + [DOWNLOADS_ONLY]
+
+
+def choose(provider: str, user_home: Path | None = None) -> tuple[Path, str]:
+    """Save the user's pick: a `Samsung Health` folder in that cloud drive's local folder (created now),
+    or with "Downloads only" the local inbox (Downloads is always checked)."""
+    h = home()
+    if provider == DOWNLOADS_ONLY:
+        _save(h, h / "inbox", "local")
+        return h / "inbox", "local"
+    roots = {}
+    for n, r in cloud_roots(user_home):
+        roots.setdefault(n, r)
+    if provider not in roots:
+        raise ValueError(f"{provider!r} is not synced on this computer; choose one of {', '.join(options(user_home))}")
+    _save(h, roots[provider] / FOLDER_NAME, provider)
+    return roots[provider] / FOLDER_NAME, provider
 
 
 def share_hint(path: Path, provider: str) -> str:
