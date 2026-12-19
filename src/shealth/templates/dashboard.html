@@ -146,7 +146,22 @@ table.score { width: 100%; border-collapse: collapse; font-size: 14px; }
 .mini .t .now { font: 600 15px/1 var(--body); font-variant-numeric: tabular-nums; }
 .mini .drift { font-size: 12px; color: var(--muted); }
 
-.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.two > .panel { height: 100%; }
+
+/* tabs: header and the 4 biggest changes stay on top, the rest is in three short pages */
+.tabs { position: sticky; top: 0; z-index: 10; display: flex; gap: 4px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--hair); overflow-x: auto; }
+.tabs button { font: 500 14px/1 var(--body); color: var(--ink-2); background: transparent; border: 1px solid transparent; border-radius: var(--radius); padding: 9px 14px; cursor: pointer; white-space: nowrap; }
+.tabs button:hover { color: var(--ink); background: var(--surface); }
+.tabs button[aria-selected="true"] { color: var(--ink); background: var(--surface); border-color: var(--hair); box-shadow: var(--shadow); font-weight: 600; }
+.tabs button:focus-visible { outline: 2px solid var(--p1); outline-offset: 2px; }
+.tabpage { display: grid; gap: 20px; }
+.tabpage[hidden] { display: none; }
+/* the step clock in a half-width card: clock on top, notes underneath */
+.two .hero { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.two .clock-wrap { max-width: 380px; }
+.two .score .bar { width: 120px; }
+@media print { .tabs { display: none; } .tabpage[hidden] { display: grid; } }
 .sleep-row { display: grid; gap: 8px; padding-block: 10px; border-bottom: 1px solid var(--grid); }
 .sleep-row:last-of-type { border-bottom: 0; }
 .sleep-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink-2); }
@@ -190,6 +205,7 @@ svg text { font-family: var(--body); }
   .tile .big { font-size: 28px; }
   .score .bar { width: 110px; }
   .panel { padding: 16px; }
+  .tabs button { padding: 8px 9px; font-size: 13.5px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .draw { animation: rise .7s ease-out both; }
@@ -207,72 +223,82 @@ svg text { font-family: var(--body); }
 
   <section class="tiles" id="tiles" aria-label="Biggest differences"></section>
 
-  <section class="panel">
-    <div class="panel-head">
-      <h2>When you move</h2>
-      <p>Average steps in each hour of the day, home days only. Midnight is at the top; the further out the line, the more you walked.</p>
-    </div>
-    <div class="hero">
-      <div class="clock-wrap"><svg id="clock" viewBox="0 0 400 400" role="img" aria-label="24 hour step clock per period"></svg></div>
-      <div class="clock-notes" id="clockNotes"></div>
-    </div>
-    <details><summary>Show as table</summary><div class="scroll-x" id="clockTable"></div></details>
-  </section>
+  <nav class="tabs" role="tablist" aria-label="Report sections">
+    <button role="tab" id="t-overview" aria-controls="p-overview" aria-selected="true">Overview</button>
+    <button role="tab" id="t-trends" aria-controls="p-trends" aria-selected="false" tabindex="-1">Trends &amp; sleep</button>
+    <button role="tab" id="t-days" aria-controls="p-days" aria-selected="false" tabindex="-1">Every day &amp; trips</button>
+  </nav>
 
-  <section class="panel">
-    <div class="panel-head">
-      <h2 id="scoreTitle">Side by side</h2>
-      <p>Daily averages on home days. Effect size (Cohen's d) decides the label: below 0.2 counts as the same.</p>
+  <div class="tabpage" role="tabpanel" id="p-overview" aria-labelledby="t-overview">
+    <div class="two">
+      <section class="panel" id="clockPanel">
+        <div class="panel-head">
+          <h2>When you move</h2>
+          <p>Average steps in each hour of the day, home days only. Midnight is at the top; the further out the line, the more you walked.</p>
+        </div>
+        <div class="hero">
+          <div class="clock-wrap"><svg id="clock" viewBox="0 0 400 400" role="img" aria-label="24 hour step clock per period"></svg></div>
+          <div class="clock-notes" id="clockNotes"></div>
+        </div>
+        <details><summary>Show as table</summary><div class="scroll-x" id="clockTable"></div></details>
+      </section>
+      <section class="panel">
+        <div class="panel-head">
+          <h2 id="scoreTitle">Side by side</h2>
+          <p>Daily averages on home days. Effect size (Cohen's d) decides the label: below 0.2 counts as the same.</p>
+        </div>
+        <div class="scroll-x"><table class="score" id="score"></table></div>
+      </section>
     </div>
-    <div class="scroll-x"><table class="score" id="score"></table></div>
-  </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h2 id="actionsTitle">Next 30 days</h2>
+        <p>Written by Claude from the numbers above. Wellness patterns, not medical advice.</p>
+      </div>
+      <div class="actions" id="actions"></div>
+    </section>
+  </div>
 
-  <section class="panel" id="monthPanel">
-    <div class="panel-head">
-      <h2>Month by month</h2>
-      <p>The trend Samsung Health does not show you. Background tint marks which period the month belongs to; the last point is the month so far.</p>
-    </div>
-    <div class="multiples" id="multiples"></div>
-    <div class="legend" id="monthLegend" style="margin-top:12px"></div>
-  </section>
+  <div class="tabpage" role="tabpanel" id="p-trends" aria-labelledby="t-trends" hidden>
+    <section class="panel" id="monthPanel">
+      <div class="panel-head">
+        <h2>Month by month</h2>
+        <p>The trend Samsung Health does not show you. Background tint marks which period the month belongs to; the last point is the month so far.</p>
+      </div>
+      <div class="multiples" id="multiples"></div>
+      <div class="legend" id="monthLegend" style="margin-top:12px"></div>
+    </section>
+    <section class="two">
+      <div class="panel">
+        <div class="panel-head"><h2>The night</h2><p>Average bedtime to wake time, and how often the night was split into more than one sleep.</p></div>
+        <div id="sleep"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>The week</h2><p>Average steps per weekday, home days only.</p></div>
+        <svg id="week" viewBox="0 0 440 230" role="img" aria-label="Steps per weekday per period"></svg>
+        <div class="legend" id="weekLegend" style="margin-top:10px"></div>
+      </div>
+    </section>
+  </div>
 
-  <section class="panel">
-    <div class="panel-head">
-      <h2>Every day</h2>
-      <p>Daily steps. Dots mark travel days, detected from your phone's timezone and left out of the comparisons. The strip shows the period each week belongs to.</p>
-    </div>
-    <div class="scroll-x" id="calWrap"><svg id="cal" role="img" aria-label="Daily steps calendar"></svg></div>
-    <div class="legend" id="calLegend" style="margin-top:12px"></div>
-  </section>
-
-  <section class="panel" id="tripsPanel">
-    <div class="panel-head">
-      <h2 id="tripsTitle">Trips</h2>
-      <p>Found automatically: no check-ins, no location data, just the timezone your phone reported. Each trip is compared with the 30 home days before it.</p>
-    </div>
-    <div class="tiles" id="travelEffect" style="margin-bottom:16px"></div>
-    <div class="scroll-x"><table class="score" id="trips"></table></div>
-  </section>
-
-  <section class="two">
-    <div class="panel">
-      <div class="panel-head"><h2>The night</h2><p>Average bedtime to wake time, and how often the night was split into more than one sleep.</p></div>
-      <div id="sleep"></div>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><h2>The week</h2><p>Average steps per weekday, home days only.</p></div>
-      <svg id="week" viewBox="0 0 440 230" role="img" aria-label="Steps per weekday per period"></svg>
-      <div class="legend" id="weekLegend" style="margin-top:10px"></div>
-    </div>
-  </section>
-
-  <section class="panel">
-    <div class="panel-head">
-      <h2 id="actionsTitle">Next 30 days</h2>
-      <p>Written by Claude from the numbers above. Wellness patterns, not medical advice.</p>
-    </div>
-    <div class="actions" id="actions"></div>
-  </section>
+  <div class="tabpage" role="tabpanel" id="p-days" aria-labelledby="t-days" hidden>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Every day</h2>
+        <p>Daily steps. Dots mark travel days, detected from your phone's timezone and left out of the comparisons. The strip shows the period each week belongs to.</p>
+      </div>
+      <div class="scroll-x" id="calWrap"><svg id="cal" role="img" aria-label="Daily steps calendar"></svg></div>
+      <div class="legend" id="calLegend" style="margin-top:12px"></div>
+    </section>
+    <section class="panel" id="tripsPanel">
+      <div class="panel-head">
+        <h2 id="tripsTitle">Trips</h2>
+        <p>Found automatically: no check-ins, no location data, just the timezone your phone reported. Each trip is compared with the 30 home days before it.</p>
+      </div>
+      <div class="tiles" id="travelEffect" style="margin-bottom:16px"></div>
+      <div class="scroll-x"><table class="score" id="trips"></table></div>
+    </section>
+  </div>
 
   <footer>
     <span id="generated"></span>
@@ -741,6 +767,31 @@ function actions() {
   });
 }
 
+/* ---------- tabs ---------- */
+function tabs() {
+  const btns = [...document.querySelectorAll('.tabs [role="tab"]')];
+  const show = (b, focus) => {
+    btns.forEach((x) => {
+      const on = x === b;
+      x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1;
+      document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
+    });
+    if (focus) b.focus();
+    const cw = $("#calWrap"); if (b.id === "t-days" && cw) cw.scrollLeft = cw.scrollWidth;  // newest days first in view
+    const top = $(".tabs").getBoundingClientRect().top;
+    if (top <= 0) window.scrollTo({ top: window.scrollY + top });  // keep the tabs where they were
+  };
+  btns.forEach((b, i) => {
+    b.addEventListener("click", () => show(b));
+    b.addEventListener("keydown", (e) => {
+      const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (k) { e.preventDefault(); show(btns[(i + k + btns.length) % btns.length], true); }
+      if (e.key === "Home") { e.preventDefault(); show(btns[0], true); }
+      if (e.key === "End") { e.preventDefault(); show(btns[btns.length - 1], true); }
+    });
+  });
+}
+
 if (!D) {
   $("#app").innerHTML = '<p class="empty">No data embedded. Run <code>uv run shealth-dashboard</code> or ask Claude to render the dashboard.</p>';
 } else {
@@ -753,5 +804,6 @@ if (!D) {
   } else {
     header(S); tiles(S); clockChart(S); scorecard(S); multiples(S); calendar(S); trips(); sleep(S); week(S); actions();
   }
+  tabs();
 }
 </script>
