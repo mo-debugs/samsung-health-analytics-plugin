@@ -91,8 +91,11 @@ def main() -> None:
     stale = prefs.remind_after_days(home) if prefs is not None else STALE_DAYS
     if age >= stale and (not nudge.exists() or now - nudge.stat().st_mtime > REMIND_EVERY_DAYS * DAY):
         nudge.touch()
-        print(f"Samsung Health data is {age} days old. Once, at a natural break, remind the user in two lines: {hint} "
-              "The report and video then build themselves.")
+        goals = prefs.last_goals(home) if prefs is not None else ""
+        print(f"Samsung Health data is {age} days old. {goals} Once, at a natural break, nudge the user in two or three "
+              "warm, encouraging lines (no guilt): name one goal or number from last time and invite them to export so "
+              f"you can show whether they kept it up or improved. Then how: {hint} The report"
+              + (" and video" if prefs is None or prefs.load(home)["with_video"] else "") + " then build themselves.")
 
 
 if __name__ == "__main__":

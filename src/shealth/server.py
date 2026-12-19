@@ -82,15 +82,17 @@ def setup_inbox(drive: str | None = None) -> dict:
 
 
 @tool
-def preferences(video_theme: str | None = None, video_every: list[str] | None = None) -> dict:
+def preferences(video_theme: str | None = None, video_every: list[str] | None = None,
+                with_video: bool | None = None) -> dict:
     """The user's saved video choices, asked once at setup. With no arguments, returns them: `asked` is False
     until the user has answered, and then never ask again unless they bring it up.
     video_theme: retro, space, match, news or notes. video_every: one or more of month, quarter, half, year:
     how often a highlights video is made and how often the user is reminded to export (the shortest one).
-    Pass either to save it."""
-    if video_theme is None and video_every is None:
+    with_video: false for the report only, true for report + 20-second video.
+    Pass any of them to save it."""
+    if video_theme is None and video_every is None and with_video is None:
         return prefs.load(an.HOME)
-    return prefs.save(video_theme, video_every, home=an.HOME)
+    return prefs.save(video_theme, video_every, home=an.HOME, with_video=with_video)
 
 
 @tool
@@ -256,8 +258,9 @@ def refresh_from_inbox(cadence: str = "monthly", video: bool = True) -> dict:
         res = {"status": "no export in inbox"}
     if res["status"] != "refreshed":
         return {**res, "data_until": str(an.overview()["span"]["last_day"]), "inbox": str(inbox),
-                "phone_steps": ib.share_hint(inbox, provider),
-                "next": "If data_until is more than a week old, remind the user with phone_steps, in one or two lines."}
+                "phone_steps": ib.share_hint(inbox, provider), "last_goals": prefs.last_goals(an.HOME),
+                "next": "If data_until is older than the user's period, nudge them in two or three warm lines: recall "
+                        "last_goals, say new data shows whether they kept it up, then phone_steps."}
     brief = json.loads(Path(res["highlights"]).read_text())
     top = sorted((m for m in brief["metrics"].values() if m["d"] is not None and m["better"] != "neutral"),
                  key=lambda m: abs(m["d"]), reverse=True)[:3]
@@ -308,7 +311,10 @@ def render_dashboard(actions: list[dict], headline: str | None = None, subtitle:
         path = dashboard.render(payload, an.HOME / f"report-{payload['report_period']['kind']}.html").resolve()
     else:
         save_story(story)  # an unattended `shealth-refresh` keeps the plan on the page
-        path = dashboard.render(dashboard.build_payload(story)).resolve()
+        payload = dashboard.build_payload(story)
+        path = dashboard.render(payload).resolve()
+        # what the export reminder recalls next time ("last time you aimed for ...")
+        (an.HOME / "brief.json").write_text(json.dumps({**story_text.brief(payload), "story": story}, indent=2, default=str))
     out = {"path": str(path)}
     if path.is_relative_to(Path.cwd()):
         # in the dev container this is the same path on the host, relative to the repo

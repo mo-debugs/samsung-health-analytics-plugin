@@ -11,7 +11,7 @@ This is the user's first impression, so setup should feel like three taps, not a
 
 - Short, plain sentences. No file paths, tool names, database or JSON talk unless the user asks.
 - Don't steer taste. Frequency, look and what to compare are the user's call: no "(Recommended)" on those, list them in a neutral order. Only the old-export question recommends something (a fresh export), because that's about correct numbers.
-- At most two rounds of questions: where the export comes from, then (in one picker) video frequency, theme and comparison. Don't ask anything the data or a default already answers.
+- At most two rounds of questions: where the export comes from, then (in one picker) report or report + video, how often, the video's look, and what to compare. Don't ask anything the data or a default already answers.
 - Between steps, one line on what happened ("Loaded 18 months of data, 10 trips found."), then the next step. End with the report, not a summary of settings.
 
 ## How to ask
@@ -34,12 +34,13 @@ Report back in one line: how much data (in months) and how many trips were found
 
 ## Ask once: video theme and how often
 
-Call `preferences`. If `asked` is false, ask once, in the same `AskUserQuestion` call as the periods question below:
+Call `preferences`. If `asked` is false, ask once, in the same `AskUserQuestion` call as the periods question below (4 questions):
 
+0. "What should each update give you?": "Report" (the comparison page) and "Report + 20-second video" (plus a short video you can share). Save as `with_video`.
 1. "How often do you want a highlights video and report?" with `multiSelect: true`: "Monthly", "Quarterly", "Every 6 months", "Yearly". Map them to `month`, `quarter`, `half`, `year`.
-2. "Which look for the video? (Field Notes, a hand-drawn notebook, is under Other)": "Retro" (16-bit handheld game), "Mission Control" (space), "Matchday" (stadium scoreboard), "Newsroom" (breaking news). All have sound effects, never music. Map to `retro`, `space`, `match`, `news`, and "Field Notes" typed under Other to `notes`.
+2. "Which look for the video? (Field Notes, a hand-drawn notebook, is under Other; ignored if you chose report only)": "Retro" (16-bit handheld game), "Mission Control" (space), "Matchday" (stadium scoreboard), "Newsroom" (breaking news). All have sound effects, never music. Map to `retro`, `space`, `match`, `news`, and "Field Notes" typed under Other to `notes`.
 
-Save the answers with `preferences(video_every=[...], video_theme=...)`. If the user skips, save the defaults (monthly, retro) so the question is never repeated. The choice also sets how often the user is reminded to export (the shortest period they picked). After that, never ask again: use the saved choice everywhere, and change it only when the user asks.
+Save the answers with `preferences(with_video=..., video_every=[...], video_theme=...)`. If the user skips, save the defaults (report + video, monthly, retro) so the question is never repeated. The choice also sets how often the user is reminded to export (the shortest period they picked). After that, never ask again: use the saved choice everywhere, and change it only when the user asks.
 
 ## Choose periods
 
@@ -58,7 +59,7 @@ For a one-off question ("compare March with April") use `compare_periods` with `
 Setup ends with both, so the user sees what they signed up for:
 
 1. Build and publish the report (`health-dashboard` skill).
-2. Right after, call `render_video` with no story: it uses the saved theme and period and writes the words from the numbers (0 tokens). It takes about a minute, so say "Making your video, about a minute" first. Publish the returned `html` as an artifact and give the MP4 path in one line ("Ready for WhatsApp: …").
+2. Only if `with_video` is true: right after, call `render_video` with no story: it uses the saved theme and period and writes the words from the numbers (0 tokens). It takes about a minute, so say "Making your video, about a minute" first. Publish the returned `html` as an artifact and give the MP4 path in one line ("Ready for WhatsApp: …").
 3. Then offer to answer questions.
 
 If the latest full period isn't in the data yet (`no data for …`), skip the video and say when it will come.

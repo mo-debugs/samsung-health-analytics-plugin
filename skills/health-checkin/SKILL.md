@@ -10,7 +10,7 @@ This runs unattended, usually from a Claude Desktop scheduled task. Keep it chea
 1. Call `refresh_from_inbox` once. Pass `cadence: "weekly"` if the task says weekly, otherwise leave the default (monthly).
 2. Reply in at most five lines, using only numbers from the result:
    - **refreshed:** the headline, the `biggest_changes` (label, both values, % change), and the paths to the dashboard and video. Offer to publish the dashboard as an artifact; do not publish without being asked.
-   - **unchanged** or **no export in inbox:** if `data_until` is more than a week old (weekly) or a month old (monthly), remind the user with `phone_steps` from the result (export on the phone, then Share it to the cloud folder or Downloads). Otherwise say there is nothing new.
+   - **unchanged** or **no export in inbox:** if `data_until` is older than the user's period, nudge them warmly, never with guilt: recall one goal or number from last time (`last_goals` in the result), say a fresh export will show whether they kept it up or improved, then the `phone_steps`. Otherwise say there is nothing new.
    - **no data:** give the user `phone_steps` from the result.
 3. Do not call other tools, read files or write a new story unless the user replies and asks. Wellness patterns only; never diagnose.
 
