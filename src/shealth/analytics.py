@@ -18,6 +18,7 @@ PERIODS_PATH = HOME / "periods.toml"
 AUTO_WINDOW_DAYS = 90
 # set by a weekly refresh: compare the last N days with the N before, ignoring periods.toml
 FORCE_WINDOW_DAYS: int | None = None
+FORCE_PERIODS: list[dict] | None = None  # set by a calendar-period report (dashboard.build_payload(period=...))
 
 # key -> (label, unit, sql expression over `daily`, which direction is "better")
 METRICS: dict[str, tuple[str, str, str, str]] = {
@@ -90,6 +91,8 @@ def parse_range(r: str, name: str) -> dict:
 
 def load_periods() -> list[dict]:
     """Periods from config/periods.toml, or by default the last 90 days vs the 90 days before."""
+    if FORCE_PERIODS:
+        return FORCE_PERIODS
     if PERIODS_PATH.exists() and not FORCE_WINDOW_DAYS:
         return [_period(**p) for p in tomllib.loads(PERIODS_PATH.read_text()).get("period", [])]
     (last,) = connect().execute("select max(day) from daily").fetchone()

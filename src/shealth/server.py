@@ -15,7 +15,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from . import analytics as an
-from . import dashboard, video
+from . import dashboard, prefs, video
 from . import inbox as ib
 from . import story as story_text
 from .ingest import ingest
@@ -62,6 +62,18 @@ def setup_inbox() -> dict:
             "phone_steps": ib.share_hint(path, provider),
             "export_waiting": found.name if found else None,
             "next": "Tell the user phone_steps in one or two lines. If export_waiting is set, call ingest_export with no path."}
+
+
+@tool
+def preferences(video_theme: str | None = None, video_every: list[str] | None = None) -> dict:
+    """The user's saved video choices, asked once at setup. With no arguments, returns them: `asked` is False
+    until the user has answered, and then never ask again unless they bring it up.
+    video_theme: retro, space, match, news or notes. video_every: one or more of month, quarter, half, year:
+    how often a highlights video is made and how often the user is reminded to export (the shortest one).
+    Pass either to save it."""
+    if video_theme is None and video_every is None:
+        return prefs.load(an.HOME)
+    return prefs.save(video_theme, video_every, home=an.HOME)
 
 
 @tool
@@ -227,9 +239,10 @@ def refresh_from_inbox(cadence: str = "monthly", video: bool = True) -> dict:
 
 
 @tool
-def dashboard_payload() -> dict:
-    """Everything the dashboard renders, including precomputed `signals` and `trips`. Read this before writing the story."""
-    return dashboard.build_payload()
+def dashboard_payload(period: str | None = None, kind: str | None = None, vs: str | None = None) -> dict:
+    """Everything the dashboard renders, including precomputed `signals` and `trips`. Read this before writing the story.
+    period / kind / vs: a calendar report (as in render_dashboard) instead of the saved periods."""
+    return dashboard.build_payload(period=period, kind=kind, vs=vs)
 
 
 @tool
@@ -242,8 +255,12 @@ def story_brief() -> dict:
 @tool
 def render_dashboard(actions: list[dict], headline: str | None = None, subtitle: str | None = None,
                      callouts: list[dict] | None = None, travel_note: str | None = None,
-                     trip_labels: list[dict] | None = None, return_html: bool = False) -> dict:
+                     trip_labels: list[dict] | None = None, period: str | None = None, kind: str | None = None,
+                     vs: str | None = None, return_html: bool = False) -> dict:
     """Render the single-file dashboard with the story you wrote from the payload.
+    By default it compares the saved periods and writes dashboard.html. For a calendar report pass period
+    (YYYY-MM, YYYY-Q3, YYYY-H2, YYYY) or kind (month, quarter, half, year: the latest complete one), and
+    optionally vs (e.g. 2025-Q3); it writes report-<kind>.html. Read dashboard_payload with the same arguments first.
     actions: 3 items of {title, detail, metric, target}, each grounded in a payload number.
     headline: one sentence, the most important finding. subtitle: one line of context.
     callouts: labels on the 24h clock, e.g. [{"hour": 6, "text": "Morning run"}], only for causes the user confirmed.
@@ -253,8 +270,12 @@ def render_dashboard(actions: list[dict], headline: str | None = None, subtitle:
     Returns the file path; set return_html=True when the client cannot read local files (e.g. Claude Desktop)."""
     story = {"actions": actions, "headline": headline, "subtitle": subtitle, "callouts": callouts,
              "travel_note": travel_note, "trip_labels": trip_labels}
-    save_story(story)  # an unattended `shealth-refresh` keeps the plan on the page
-    path = dashboard.render(dashboard.build_payload(story)).resolve()
+    if period or kind or vs:
+        payload = dashboard.build_payload(story, period=period, kind=kind, vs=vs)
+        path = dashboard.render(payload, an.HOME / f"report-{payload['report_period']['kind']}.html").resolve()
+    else:
+        save_story(story)  # an unattended `shealth-refresh` keeps the plan on the page
+        path = dashboard.render(dashboard.build_payload(story)).resolve()
     out = {"path": str(path)}
     if path.is_relative_to(Path.cwd()):
         # in the dev container this is the same path on the host, relative to the repo
@@ -267,27 +288,36 @@ def render_dashboard(actions: list[dict], headline: str | None = None, subtitle:
 # ---------------------------------------------------------------- monthly video
 
 @tool
-def video_payload(month: str | None = None) -> dict:
-    """Everything the monthly highlights video shows: one month (YYYY-MM, default the latest complete month)
-    against the month before, home days only. Read this before writing the video story."""
-    return video.build_payload(month)
+def video_payload(month: str | None = None, theme: str | None = None, kind: str | None = None,
+                  vs: str | None = None) -> dict:
+    """Everything the highlights video shows: one period against another, home days only. Read this before
+    writing the video story. month: the period key, YYYY-MM, YYYY-Q1..Q4, YYYY-H1/H2 or YYYY; default the
+    latest complete period of kind (month, quarter, half, year; default month). vs: the period to compare with,
+    default the one just before (Q3 vs Q2, H2 vs H1, 2026 vs 2025); e.g. 2025-Q3 for year over year.
+    theme (retro, space, match, news, notes) only sets the tone of the words you write."""
+    return video.build_payload(month, theme=theme, kind=kind, vs=vs)
 
 
 @tool
 def render_video(actions: list[dict], headline: str | None = None, captions: dict | None = None,
-                 trip_labels: list[dict] | None = None, month: str | None = None,
-                 mp4: bool = True, return_html: bool = False) -> dict:
-    """Render the ~30 second retro (16-bit RPG) monthly highlights: an animated HTML page and, with
-    mp4=True, a silent 1080x1920 H.264 MP4 that WhatsApp accepts. Scenes: intro, steps, sleep, heart, actions, outro.
+                 trip_labels: list[dict] | None = None, month: str | None = None, kind: str | None = None,
+                 vs: str | None = None, theme: str | None = None,
+                 sound: bool = True, mp4: bool = True, return_html: bool = False) -> dict:
+    """Render the ~20 second highlights of a month, quarter, half year or year (month, kind and vs as in
+    video_payload): an animated HTML page and, with mp4=True, a
+    1080x1920 H.264 MP4 that WhatsApp accepts. Scenes: intro, steps, sleep, heart, actions, outro.
+    theme: retro (16-bit RPG, default), space (Mission Control), match (Matchday scoreboard),
+    news (Newsroom broadcast) or notes (hand-drawn Field Notes). sound: the theme's sound effects
+    (never music) in the page and the MP4.
     headline: at most 8 words. captions: per scene, the line typed in the dialogue box (at most 10 words, digits ok).
-    actions: 3 quests of {title, target}; title at most 6 words, target measurable from next month's export.
+    actions: 3 goals of {title, target}; title at most 6 words, target measurable from next month's export.
     The MP4 takes about a minute. Returns the paths; publish the HTML as an artifact."""
     story = {"actions": actions, "headline": headline, "captions": captions, "trip_labels": trip_labels}
-    payload = video.build_payload(month, story)
+    payload = video.build_payload(month, story, theme, kind, vs)
     try:
-        res = video.render(payload, mp4_out=video.MP4_OUT if mp4 else None)
+        res = video.render(payload, mp4_out=video.MP4_OUT if mp4 else None, sound=sound)
     except RuntimeError as e:  # no browser or ffmpeg: still give the page
-        res = video.render(payload, mp4_out=None)
+        res = video.render(payload, mp4_out=None, sound=False)
         res["mp4_error"] = str(e)
     out = {k: (str(v.resolve()) if isinstance(v, Path) else v) for k, v in res.items()}
     paths = [v.resolve() for v in res.values() if isinstance(v, Path)]

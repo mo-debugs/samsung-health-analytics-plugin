@@ -22,7 +22,7 @@ This repo loads your export into a local DuckDB database and gives Claude an MCP
 - **Trips detected automatically** from the timezone your phone reported. No location data needed. Each trip is compared with the 30 home days before it, and travel days are left out of the comparisons.
 - **A 24-hour movement clock** showing when in the day you walk.
 - **A dashboard artifact** with three actions for the next 30 days, written by Claude from your numbers.
-- **A 30-second retro monthly video**: this month against last month, styled like a 16-bit RPG, as an animated artifact and a vertical MP4 you can post on WhatsApp.
+- **A 20-second monthly video**: this month against last month in one of five themes (16-bit RPG, Mission Control, Matchday, Newsroom, Field Notes) with sound effects and no music, as an animated artifact and a vertical MP4 you can post on WhatsApp.
 
 ## How it works
 
@@ -102,13 +102,15 @@ Samsung Health has no cloud API, so the export itself still starts on the phone:
    - **Your data is more than 30 days old:** Claude reminds you to export, with the Share steps for your drive, at most once a week.
    - **Otherwise:** it prints nothing, so it adds no tokens to your session.
 
-Each refresh writes three files to `~/.samsung-health/`:
+Each refresh writes these files to `~/.samsung-health/`:
 
 | File | What it is |
 |---|---|
 | `dashboard.html` | The report: latest periods side by side, month-by-month trends, trips, three actions |
 | `brief.json` | The highlights: every metric for both periods with % change and effect size, last month vs the 3 before, trips, and the story text |
-| `highlights.mp4` | A 30-second video of the latest full month against the month before (needs `uv sync --extra video`; skipped otherwise) |
+| `highlights.mp4` | A 20-second video of the latest full month against the month before (Playwright and ffmpeg come with the plugin; Chromium downloads itself on the first video) |
+| `report-quarter.html` (and `-month`, `-half`, `-year`) | The same report for each period you chose at setup: the latest full quarter against the one before, and so on |
+| `highlights-quarter.mp4` (and `-half`, `-year`) | The video for each longer period you chose, made once the period is complete |
 
 ### Keeping it cheap
 
@@ -161,20 +163,31 @@ An export that was already loaded is skipped, and a file that is still syncing i
 
 ## Monthly highlights video
 
-Say **"Make my monthly video."** Claude compares the latest complete month with the month before and writes the dialogue and three quests. The video is drawn like a 16-bit handheld RPG: pixel icons, a day and night landscape, stat bars and a typed dialogue box. You get:
+Say **"Make my monthly video."** Claude compares the latest complete month with the month before and writes the dialogue and three goals. At setup Claude asks once how often you want a video (monthly, quarterly, every half year, yearly, or several) and which theme, saves it in `~/.samsung-health/preferences.json`, and doesn't ask again. The autopilot then renders each chosen video once its period is complete (`highlights.mp4` for months, `highlights-quarter.mp4` and so on), and export reminders follow the same rhythm. On request, quarters, half years and years work the same way: "quarterly video" (Q3 vs Q2), "first half vs second half" (H2 vs H1), "yearly video" (2026 vs 2025), or "Q3 against Q3 last year". Pick a theme, or say "in the newsroom theme":
+
+| Theme | Look | Sound effects (never music) |
+|---|---|---|
+| `retro` (default) | 16-bit handheld RPG: pixel icons, day and night landscape, quests | wind, blips, menu clicks |
+| `space` | Mission Control: starfield, orbiting satellite, telemetry panels | engine rumble, radio static, beeps |
+| `match` | Matchday: floodlit pitch, LED scoreboard | crowd, referee whistle, scoreboard clacks |
+| `news` | Newsroom: breaking-news plates, globe, red ticker | whooshes, impacts, teletype |
+| `notes` | Field Notes: hand-drawn notebook, tape and coffee ring | page flips, pencil scratches, desk clock |
+
+You get:
 
 - `data/highlights.html`: the video as a page that plays in the browser, published as an artifact.
-- `data/highlights.mp4`: about 32 seconds, 1080x1920, H.264, silent (no voice, no music), ready to post on WhatsApp.
+- `data/highlights.mp4`: about 20 seconds, 1080x1920, H.264 with AAC sound effects (no voice, no music), ready to post on WhatsApp.
 
-The design is one HTML file (`src/shealth/templates/highlights.html`) whose `seek(t)` function draws any moment of the video. The MP4 is made by stepping a headless Chromium through every frame and piping the screenshots to ffmpeg. All of it runs on your machine and takes about a minute. The dev container installs Chromium. Outside it:
+The design is one HTML file (`src/shealth/templates/highlights.html`) whose `seek(t)` function draws any moment of the video. The MP4 is made by stepping a headless Chromium through every frame and piping the screenshots to ffmpeg. The sound effects are synthesized on your machine (`src/shealth/sfx.py`, standard library only) from the moments the page records: scene changes, panels landing, counters ticking, letters typing. Each cue kind keeps one pitch, so nothing forms a tune. All of it runs on your machine and takes about a minute. The plugin installs Playwright and ffmpeg with its other dependencies, and the first video downloads Playwright's Chromium once. From a checkout:
 
 ```sh
 uv sync --extra video
-uv run playwright install chromium
-uv run shealth-video --story story.json          # or --no-mp4 for the page only; --month 2026-11
+uv run shealth-video --story story.json --theme space   # --no-mp4: page only; --no-sound
+uv run shealth-video --auto-story --kind quarter           # latest full quarter vs the one before
+uv run shealth-video --auto-story --period 2026-H2         # also 2026-Q3, 2026, and --vs 2025-Q3
 ```
 
-With [Monthly autopilot](#monthly-autopilot), `shealth-refresh --video` renders it after each refresh with `--auto-story`: the dialogue and three month-over-month quests come from the numbers, no Claude session needed.
+With [Monthly autopilot](#monthly-autopilot), `shealth-refresh --video` renders it after each refresh with `--auto-story`: the dialogue and three month-over-month quests come from the numbers, no Claude session needed. Set `SHEALTH_VIDEO_THEME` (for example `news`) to change its theme.
 
 ## Notes and limits
 
@@ -192,7 +205,7 @@ Everything runs on your computer. Nothing is uploaded by the plugin.
 - **Start-of-session hook** (`hooks/monthly_check.py`, Python standard library): looks in the inbox folder and `~/Downloads` for a new Samsung export. If one arrived, it starts `shealth-refresh` in the background; if your data is 30+ days old, it adds a one-line reminder (at most once a week). Otherwise it prints nothing.
 - **Inbox setup** (`setup_inbox`): creates a `Samsung Health` folder in your cloud drive's local folder and saves its path in `~/.samsung-health/inbox.json`. Your cloud drive app syncs it as usual; the plugin never talks to the cloud service.
 - **Story text**: by default a template, with no model call. With `--story claude` (opt-in), one `claude -p` call sends the 1 KB `brief.json` (metric averages and % changes, no raw data) to Claude.
-- **Video** (optional): needs `uv sync --extra video` and `uv run playwright install chromium`, which download Chromium.
+- **Video**: the plugin installs Playwright and a bundled ffmpeg from PyPI; the first video downloads Playwright's Chromium from the Playwright CDN. Nothing is uploaded.
 - **Installing** the Python dependencies with uv downloads them from PyPI at the versions pinned in `uv.lock`.
 
 Samsung and Samsung Health are trademarks of Samsung Electronics. This project is independent and not affiliated with or endorsed by Samsung.

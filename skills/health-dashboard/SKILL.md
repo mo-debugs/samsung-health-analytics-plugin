@@ -7,6 +7,10 @@ description: Build or refresh the Samsung Health dashboard (two periods side by 
 
 The page design is fixed in `src/shealth/templates/dashboard.html`. Your job is the story: a headline, three actions and a few labels, all grounded in the user's numbers. Never redesign the page.
 
+## Calendar reports (month, quarter, half year, year)
+
+When the user asks for a monthly, quarterly, half-year or yearly report, or the period they chose at setup (`preferences`, `video_every`), don't change the saved periods: pass `kind` (the latest complete one), or `period` (`2026-09`, `2026-Q3`, `2026-H2`, `2026`) and optionally `vs` (`2025-Q3` for the same quarter last year) to `dashboard_payload` and `render_dashboard`. Write the story from that payload (skip `story_brief`, which follows the saved periods). It writes `report-<kind>.html`; publish it as its own artifact. The automatic refresh already writes these with a template story, at 0 tokens.
+
 ## Steps
 
 1. Call `overview`. If there is no data, follow the `health-setup` skill first.

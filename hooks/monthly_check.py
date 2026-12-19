@@ -3,7 +3,8 @@
 - A new export finished syncing into the inbox (the cloud `Samsung Health` folder from setup)
   or landed in ~/Downloads: start `shealth-refresh` in the background
   (ingest, dashboard, highlights, video, then $SHEALTH_THEN) and tell Claude in one line.
-- The data is 30+ days old: ask Claude to remind the user to export, at most once a week.
+- The data is older than the user's chosen video period (30 days for monthly, 91 quarterly, 182 half-yearly,
+  365 yearly; saved at setup in preferences.json): ask Claude to remind the user to export, at most once a week.
 - Otherwise print nothing, so the hook adds no tokens to the session.
 """
 
@@ -31,6 +32,10 @@ try:
     from shealth import inbox as ib
 except Exception:  # noqa: BLE001 - a reminder must never break a session
     ib = None
+try:
+    from shealth import prefs
+except Exception:  # noqa: BLE001
+    prefs = None
 
 
 def newest_export(inbox: Path) -> tuple[Path, float] | None:
@@ -67,7 +72,7 @@ def main() -> None:
     root = os.environ.get("CLAUDE_PLUGIN_ROOT")
     uv = shutil.which("uv")
     if found and found[1] > loaded_at and now - found[1] > SETTLED_S and root and uv:
-        cmd = [uv, "run", "--quiet", "--frozen", "--directory", root, "shealth-refresh",
+        cmd = [uv, "run", "--quiet", "--frozen", "--extra", "video", "--directory", root, "shealth-refresh",
                "--story", os.environ.get("SHEALTH_STORY", "auto"), "--video",
                "--cadence", os.environ.get("SHEALTH_CADENCE", "monthly")]
         if os.environ.get("SHEALTH_THEN"):
@@ -83,7 +88,8 @@ def main() -> None:
 
     age = int((now - loaded_at) // DAY)
     nudge = home / "reminded_at"
-    if age >= STALE_DAYS and (not nudge.exists() or now - nudge.stat().st_mtime > REMIND_EVERY_DAYS * DAY):
+    stale = prefs.remind_after_days(home) if prefs is not None else STALE_DAYS
+    if age >= stale and (not nudge.exists() or now - nudge.stat().st_mtime > REMIND_EVERY_DAYS * DAY):
         nudge.touch()
         print(f"Samsung Health data is {age} days old. Once, at a natural break, remind the user in two lines: {hint} "
               "The report and video then build themselves.")

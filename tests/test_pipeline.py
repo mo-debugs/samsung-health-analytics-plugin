@@ -105,6 +105,56 @@ def test_pipeline(export, monkeypatch, tmp_path):
     auto = video.auto_story(vp)
     assert auto["captions"]["steps"].startswith("Steps")
     assert len(auto["actions"]) <= 3 and auto["headline"].startswith("March")
+    assert vp["theme"] == "retro" and auto["captions"]["outro"] == "Game saved."
+    news = video.build_payload("2025-03", theme="news")
+    assert news["theme"] == "news" and video.auto_story(news)["captions"]["outro"] == "That's the news."
+    with pytest.raises(ValueError):
+        video.build_payload("2025-03", theme="disco")
+
+    # quarters, half years and years: compared with the period just before, or any period of the same kind
+    assert video.parse_period("2026-q3")[1:] == (date(2026, 7, 1), date(2026, 9, 30))
+    assert video.parse_period("2026-H1")[0] == "half" and video.parse_period("2026")[2] == date(2026, 12, 31)
+    for bad in ("2026-Q5", "2026-H3", "26-01", "2026/03"):
+        with pytest.raises(ValueError):
+            video.parse_period(bad)
+    assert video.default_period("quarter") == "2024-Q4" and video.default_period("year") == "2024"
+    q = video.build_payload("2025-Q1")
+    assert (q["period_kind"], q["month"]["label"], q["prev"]["label"], q["month"]["next"]) == ("quarter", "Q1 2025", "Q4 2024", "Q2 2025")
+    assert q["month"]["days_in_month"] == 90 and video.auto_story(q)["headline"].startswith("Q1 2025")
+    yoy = video.build_payload("2025-03", vs="2024-03")
+    assert (yoy["month"]["short"], yoy["prev"]["short"]) == ("Mar '25", "Mar '24")
+    with pytest.raises(ValueError):
+        video.build_payload("2025-Q1", vs="2024-12")
+
+    # choices asked once at setup drive the defaults
+    from shealth import prefs
+    monkeypatch.setattr(an, "HOME", tmp_path)
+    assert prefs.load(an.HOME)["asked"] is False
+    prefs.save("notes", ["year", "quarter"], home=an.HOME)
+    assert prefs.load(an.HOME) | {} == {"video_theme": "notes", "video_every": ["quarter", "year"], "asked": True}
+    assert video.default_theme() == "notes" and video.default_kind() == "quarter" and prefs.remind_after_days(an.HOME) == 91
+    assert video.build_payload("2025-Q1")["theme"] == "notes"
+    with pytest.raises(ValueError):
+        prefs.save(video_every=["weekly"], home=an.HOME)
+
+    # calendar reports use the same period keys, and leave the saved periods alone afterwards
+    rep = dashboard.build_payload(period="2025-03", vs="2025-01")
+    assert [p["name"] for p in rep["periods"]] == ["January 2025", "March 2025"]
+    assert rep["report_period"] == {"kind": "month", "key": "2025-03", "vs": "2025-01"}
+    assert [p["name"] for p in dashboard.build_payload()["periods"]] == ["A", "B"]
+
+    # sound effects: deterministic, the right length, never louder than full scale
+    import wave
+    from shealth import sfx
+    cues = {"theme": "match", "duration": 3, "cues": [[0, "scene", "intro"], [0.5, "pop", None], [1, "tick", None],
+                                                      [1.02, "tick", None], [1.5, "type", None]]}
+    a, b = sfx.synth(cues, tmp_path / "a.wav"), sfx.synth(cues, tmp_path / "b.wav")
+    assert a.read_bytes() == b.read_bytes()
+    with wave.open(str(a)) as w:
+        assert w.getnframes() == 3 * sfx.SR and w.getnchannels() == 1
+    for theme in sfx.THEMES:
+        sfx.synth({**cues, "theme": theme}, tmp_path / f"{theme}.wav")
+    assert set(sfx.THEMES) == set(video.THEMES)
 
 def test_refresh_from_inbox(export, monkeypatch, tmp_path):
     from shealth import pipeline

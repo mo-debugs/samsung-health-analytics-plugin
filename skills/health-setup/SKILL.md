@@ -19,6 +19,15 @@ Later exports load themselves: the plugin's start-of-session check and `refresh_
 
 Report back in two or three lines: date range, days of data, and how many trips were detected.
 
+## Ask once: video theme and how often
+
+Call `preferences`. If `asked` is false, ask the user once, in one short message, two questions:
+
+1. **How often do you want a highlights video?** Monthly (default), quarterly, every half year or yearly. More than one is fine (e.g. quarterly and yearly).
+2. **Which look?** Retro (16-bit game, default), Mission Control (space), Matchday (stadium scoreboard), Newsroom (breaking news) or Field Notes (hand-drawn notebook). Sound effects, never music.
+
+Save the answers with `preferences(video_every=[...], video_theme=...)`. If the user skips, save the defaults so the question is never repeated. The choice also sets how often the user is reminded to export (the shortest period they picked). After that, never ask again: use the saved choice everywhere, and change it only when the user asks.
+
 ## Choose periods
 
 The default compares the last 90 days with the 90 days before. Ask the user if there is a better split: a move, a new job, a new training plan, a season. `detect_locations` shows timezone runs, which makes moves easy to spot.
