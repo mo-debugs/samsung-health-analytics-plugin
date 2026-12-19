@@ -10,13 +10,13 @@ description: Load a Samsung Health export into the local database and choose wha
 This is the user's first impression, so setup should feel like three taps, not a form:
 
 - Short, plain sentences. No file paths, tool names, database or JSON talk unless the user asks.
-- Lead with the default. Every question has a recommended option, so pressing Enter always works.
+- Don't steer taste. Frequency, look and what to compare are the user's call: no "(Recommended)" on those, list them in a neutral order. Only the old-export question recommends something (a fresh export), because that's about correct numbers.
 - At most two rounds of questions: where the export comes from, then (in one picker) video frequency, theme and comparison. Don't ask anything the data or a default already answers.
 - Between steps, one line on what happened ("Loaded 18 months of data, 10 trips found."), then the next step. End with the report, not a summary of settings.
 
 ## How to ask
 
-Every question in this skill has fixed choices. In Claude Code, ask with the `AskUserQuestion` tool so the user picks with the arrow keys instead of typing: up to 4 questions per call, 2 to 4 options each, a short `label` (1 to 5 words) and a one-line `description`, the recommended option first with "(Recommended)" in its label. The user can always type something else under "Other". Ask related questions in one call. Where that tool isn't available, ask the same choices as a short numbered list.
+Every question in this skill has fixed choices. In Claude Code, ask with the `AskUserQuestion` tool so the user picks with the arrow keys instead of typing: up to 4 questions per call, 2 to 4 options each, a short `label` (1 to 5 words) and a one-line `description`. The user can always type something else under "Other". Ask related questions in one call. Where that tool isn't available, ask the same choices as a short numbered list.
 
 ## Get the export (one-time setup, no paths to type)
 
@@ -36,14 +36,14 @@ Report back in one line: how much data (in months) and how many trips were found
 
 Call `preferences`. If `asked` is false, ask once, in the same `AskUserQuestion` call as the periods question below:
 
-1. "How often do you want a highlights video and report?" with `multiSelect: true`: "Monthly (Recommended)", "Quarterly", "Every 6 months", "Yearly". Map them to `month`, `quarter`, `half`, `year`.
-2. "Which look for the video? (Field Notes, a hand-drawn notebook, is under Other)": "Retro (Recommended)" (16-bit handheld game), "Mission Control" (space), "Matchday" (stadium scoreboard), "Newsroom" (breaking news). All have sound effects, never music. Map to `retro`, `space`, `match`, `news`, and "Field Notes" typed under Other to `notes`.
+1. "How often do you want a highlights video and report?" with `multiSelect: true`: "Monthly", "Quarterly", "Every 6 months", "Yearly". Map them to `month`, `quarter`, `half`, `year`.
+2. "Which look for the video? (Field Notes, a hand-drawn notebook, is under Other)": "Retro" (16-bit handheld game), "Mission Control" (space), "Matchday" (stadium scoreboard), "Newsroom" (breaking news). All have sound effects, never music. Map to `retro`, `space`, `match`, `news`, and "Field Notes" typed under Other to `notes`.
 
-Save the answers with `preferences(video_every=[...], video_theme=...)`. If the user skips, save the defaults so the question is never repeated. The choice also sets how often the user is reminded to export (the shortest period they picked). After that, never ask again: use the saved choice everywhere, and change it only when the user asks.
+Save the answers with `preferences(video_every=[...], video_theme=...)`. If the user skips, save the defaults (monthly, retro) so the question is never repeated. The choice also sets how often the user is reminded to export (the shortest period they picked). After that, never ask again: use the saved choice everywhere, and change it only when the user asks.
 
 ## Choose periods
 
-The default compares the last 90 days with the 90 days before. Before asking, call `detect_locations`: timezone runs make moves easy to spot. Then ask (third question in the call above): "What should the main report compare?" with options such as "Keep <current split> (Recommended)" when periods are already saved, "Before vs after <move>" when `detect_locations` shows one (with the dates in the description), and "Last 90 days vs the 90 before". A new job, training plan or season can be typed under Other; ask for the dates in a follow-up only if they did.
+The default compares the last 90 days with the 90 days before. Before asking, call `detect_locations`: timezone runs make moves easy to spot. Then ask (third question in the call above): "What should the main report compare?" with options such as "Keep <current split>" when periods are already saved, "Before vs after <move>" when `detect_locations` shows one (with the dates in the description), and "Last 90 days vs the 90 before". A new job, training plan or season can be typed under Other; ask for the dates in a follow-up only if they did.
 
 Save the choice with `set_periods`, e.g. `[{"name": "Before", "start": "2025-01-01", "end": "2025-06-30"}, {"name": "After", "start": "2025-07-01"}]`. An empty `end` means today. Pass `[]` to return to the default.
 
