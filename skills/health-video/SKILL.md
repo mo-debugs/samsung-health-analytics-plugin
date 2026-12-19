@@ -1,11 +1,11 @@
 ---
 name: health-video
-description: Make the ~30 second monthly highlights video (five themes: retro RPG, space, matchday, newsroom, field notes) (this month vs last month) from the Samsung Health data, as an animated artifact and a WhatsApp-ready MP4. Use when the user asks for a monthly video, a recap, highlights, or something shareable about their month.
+description: Make the ~20 second monthly highlights video (five themes: retro RPG, space, matchday, newsroom, field notes) (this month vs last month) from the Samsung Health data, as an animated artifact and a WhatsApp-ready MP4. Use when the user asks for a monthly video, a recap, highlights, or something shareable about their month.
 ---
 
 # Monthly highlights video
 
-The video is a fixed design in `src/shealth/templates/highlights.html`: about 32 seconds, 1080x1920, six scenes (intro, steps, sleep, heart, actions, outro), icons, no faces, no voice and never music. It compares one calendar month with the month before, on home days. Your job is the words and the theme. Never redesign the video.
+The video is a fixed design in `src/shealth/templates/highlights.html`: about 20 seconds, 1080x1920, six scenes (intro, steps, sleep, heart, actions, outro), icons, no faces, no voice and never music. It compares one calendar month with the month before, on home days. Your job is the words and the theme. Never redesign the video.
 
 | theme | look | sound effects |
 |---|---|---|

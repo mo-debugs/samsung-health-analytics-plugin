@@ -427,13 +427,13 @@ function tag(node, m) { node.className = `tag ${status(m)}`; node.textContent = 
 const day = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 const SCENES = {
-  intro: { dur: 5, build(root) {
+  intro: { dur: 3, build(root) {
     $("#introEyebrow").textContent = WD.intro;
     $("#introMonth").textContent = D.month.label;
     $("#introVs").textContent = `vs ${D.prev.label}`;
     return (p) => { pop($(".row", root), p, 0.02); pop($("#introMonth"), p, 0.1); pop($("#introVs"), p, 0.25); };
   } },
-  steps: { dur: 7, build(root) {
+  steps: { dur: 4, build(root) {
     const v = mean("steps", B); tag($("#stepsTag"), M.steps);
     $("#stepsTitle").textContent = WD.steps; $("#stepsUnit").textContent = WD.perDay; $("#bestLabel").textContent = WD.best;
     const b = bars($("#stepsBars"), "steps", fmtInt), best = $("#stepsBest");
@@ -444,7 +444,7 @@ const SCENES = {
       b(p, 0.35); if (D.best_day) pop(best, p, 0.62);
     };
   } },
-  sleep: { dur: 7, build(root) {
+  sleep: { dur: 4, build(root) {
     const v = mean("sleep_h", B); tag($("#sleepTag"), M.sleep_h);
     $("#sleepTitle").textContent = WD.sleep; $("#sleepUnit").textContent = WD.perNight;
     const b = bars($("#sleepBars"), "sleep_h", hm), more = $("#sleepMore"), items = [];
@@ -460,7 +460,7 @@ const SCENES = {
       b(p, 0.35); if (items.length) pop(more, p, 0.62);
     };
   } },
-  heart: { dur: 6, build(root) {
+  heart: { dur: 3.5, build(root) {
     $("#heartTitle").textContent = WD.heart;
     const box = $("#heartStats");
     const items = [["sleeping_hrv", "Sleeping HRV", "ms"], ["sleeping_hr", "Sleeping HR", "bpm"], ["vitality", "Energy score", "/100"]].filter(([k]) => mean(k, B) != null);
@@ -472,7 +472,7 @@ const SCENES = {
     if (!nodes.length) box.innerHTML = `<div class="line">No overnight heart data this month.</div>`;
     return (p) => { pop($(".row", root), p, 0); pop(box, p, 0.04); nodes.forEach((n, i) => pop(n, p, 0.1 + i * 0.12)); };
   } },
-  actions: { dur: 5, build(root) {
+  actions: { dur: 3.5, build(root) {
     $("#questTitle").textContent = WD.quests;
     const box = $("#questList");
     const nodes = (D.actions || []).slice(0, 3).map((a) => {
@@ -519,7 +519,7 @@ function seek(t) {
   cur.seek(clamp((t - cur.start) / cur.dur));
   G.save(); TH.world(G, t, TH.moods ? TH.moods[cur.name] : null); G.restore();
   const text = cur.text || (cur.name === "intro" ? headline : "");
-  const shown = Math.floor(clamp((t - cur.start - 0.25) * 32, 0, text.length));
+  const shown = Math.floor(clamp((t - cur.start - 0.15) * 48, 0, text.length));
   if (shown > lastShown && text[shown - 1] !== " ") cue("type");
   lastShown = shown;
   $("#dlgText").textContent = text.slice(0, shown);

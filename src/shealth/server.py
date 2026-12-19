@@ -278,7 +278,7 @@ def video_payload(month: str | None = None, theme: str | None = None) -> dict:
 def render_video(actions: list[dict], headline: str | None = None, captions: dict | None = None,
                  trip_labels: list[dict] | None = None, month: str | None = None, theme: str | None = None,
                  sound: bool = True, mp4: bool = True, return_html: bool = False) -> dict:
-    """Render the ~30 second monthly highlights: an animated HTML page and, with mp4=True, a
+    """Render the ~20 second monthly highlights: an animated HTML page and, with mp4=True, a
     1080x1920 H.264 MP4 that WhatsApp accepts. Scenes: intro, steps, sleep, heart, actions, outro.
     theme: retro (16-bit RPG, default), space (Mission Control), match (Matchday scoreboard),
     news (Newsroom broadcast) or notes (hand-drawn Field Notes). sound: the theme's sound effects

@@ -1,4 +1,4 @@
-"""Monthly highlights: one month against the month before, as a ~30 second retro video.
+"""Monthly highlights: one month against the month before, as a ~20 second video in one of five themes.
 
 The page (templates/highlights.html) is a fixed 16-bit RPG design driven by one deterministic
 function, `seek(t)`. In a browser it plays like a video; for the MP4 a headless Chromium steps
@@ -28,7 +28,7 @@ HTML_OUT = an.HOME / "highlights.html"
 MP4_OUT = an.HOME / "highlights.mp4"
 PLACEHOLDER = "/*__PAYLOAD__*/null"
 WIDTH, HEIGHT = 1080, 1920
-DURATION_S = 32
+DURATION_S = 20
 
 VIDEO_METRICS = ["steps", "active_min", "workout_min", "distance_km", "sleep_h", "sleep_score", "deep_min",
                  "sleep_segments", "bedtime_h", "wake_h", "sleeping_hr", "sleeping_hrv", "vitality"]
