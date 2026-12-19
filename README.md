@@ -161,7 +161,7 @@ An export that was already loaded is skipped, and a file that is still syncing i
 
 ## Monthly highlights video
 
-Say **"Make my monthly video."** Claude compares the latest complete month with the month before and writes the dialogue and three goals. Pick a theme, or say "in the newsroom theme":
+Say **"Make my monthly video."** Claude compares the latest complete month with the month before and writes the dialogue and three goals. Quarters, half years and years work the same way: "quarterly video" (Q3 vs Q2), "first half vs second half" (H2 vs H1), "yearly video" (2026 vs 2025), or "Q3 against Q3 last year". Pick a theme, or say "in the newsroom theme":
 
 | Theme | Look | Sound effects (never music) |
 |---|---|---|
@@ -181,7 +181,9 @@ The design is one HTML file (`src/shealth/templates/highlights.html`) whose `see
 ```sh
 uv sync --extra video
 uv run playwright install chromium
-uv run shealth-video --story story.json --theme space   # --no-mp4: page only; --no-sound; --month 2026-11
+uv run shealth-video --story story.json --theme space   # --no-mp4: page only; --no-sound
+uv run shealth-video --auto-story --kind quarter           # latest full quarter vs the one before
+uv run shealth-video --auto-story --period 2026-H2         # also 2026-Q3, 2026, and --vs 2025-Q3
 ```
 
 With [Monthly autopilot](#monthly-autopilot), `shealth-refresh --video` renders it after each refresh with `--auto-story`: the dialogue and three month-over-month quests come from the numbers, no Claude session needed. Set `SHEALTH_VIDEO_THEME` (for example `news`) to change its theme.

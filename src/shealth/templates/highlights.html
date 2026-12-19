@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
-<meta name="claude:search" content="A half-minute animated recap of a month of Samsung Health data against the month before, in one of five looks: a 16-bit handheld game, a space mission control, a stadium scoreboard, a breaking-news broadcast or a hand-drawn field notebook. Stat panels show steps, sleep, overnight heart rate and HRV, and three goals for next month, with sound effects and no music. Also called a monthly wrap-up or health highlights reel.">
+<meta name="claude:search" content="A 20-second animated recap of a month, quarter, half year or year of Samsung Health data against the period before, in one of five looks: a 16-bit handheld game, a space mission control, a stadium scoreboard, a breaking-news broadcast or a hand-drawn field notebook. Stat panels show steps, sleep, overnight heart rate and HRV, and three goals for next month, with sound effects and no music. Also called a monthly wrap-up or health highlights reel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Orbitron:wght@500;800&family=Share+Tech+Mono&family=Bebas+Neue&family=Barlow+Condensed:wght@500;700&family=Archivo+Black&family=Archivo:wght@500;700&family=Caveat:wght@600;700&family=Patrick+Hand&display=block">
@@ -205,8 +205,12 @@ const A = D.compare.a, B = D.compare.b;
 const M = Object.fromEntries(D.compare.metrics.map((m) => [m.metric, m]));
 const mean = (k, p) => M[k] && M[k][p] ? M[k][p].mean : null;
 const cap = D.captions || {};
-const PREV = D.prev.month_name.slice(0, 3), CUR = D.month.month_name.slice(0, 3);
-const nextMonth = (() => { const d = new Date(D.month.end + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toLocaleDateString("en-US", { month: "long" }); })();
+const PREV = D.prev.short || D.prev.month_name.slice(0, 3), CUR = D.month.short || D.month.month_name.slice(0, 3);
+const KIND = D.period_kind || "month";
+const nextMonth = D.month.next || (() => { const d = new Date(D.month.end + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toLocaleDateString("en-US", { month: "long" }); })();
+const NEXT3 = D.month.next_short || nextMonth.slice(0, 3);
+const EVERY = { month: "Monthly", quarter: "Quarterly", half: "Half-year", year: "Yearly" }[KIND];
+const NOUN = { month: "Month", quarter: "Quarter", half: "Half-year", year: "Year" }[KIND];
 
 /* ------------------------------------------------------------ sound cues
    While recording, seek() notes what happens on screen (a scene starts, a panel appears, a
@@ -239,7 +243,7 @@ const VEC = {
 const THEMES = {
   retro: {
     res: [180, 320], pop: "step",
-    words: { hud: "Quest log", intro: "Monthly recap", steps: "Steps", sleep: "Sleep", heart: "Recovery", quests: `${nextMonth.slice(0, 3)} quests`, outroEye: "Game saved", outro: `See you in ${nextMonth}`, who: "Log", perDay: "Per day", perNight: "Per night", best: "Best day" },
+    words: { hud: "Quest log", intro: `${EVERY} recap`, steps: "Steps", sleep: "Sleep", heart: "Recovery", quests: `${NEXT3} quests`, outroEye: "Game saved", outro: `See you in ${nextMonth}`, who: "Log", perDay: "Per day", perNight: "Per night", best: "Best day" },
     moods: { intro: "dusk", steps: "day", sleep: "night", heart: "day", actions: "dusk", outro: "night" },
     icon(cv, name) {
       const s = 8; cv.width = cv.height = 96; const g = cv.getContext("2d");
@@ -293,7 +297,7 @@ const THEMES = {
 
   match: {
     res: [1080, 1920], pop: "ease", stroke: "#ffd34d",
-    words: { hud: "Match report", intro: "Monthly derby", steps: "Steps", sleep: "Rest", heart: "Fitness", quests: `Game plan: ${nextMonth}`, outroEye: "Full time", outro: `Next fixture: ${nextMonth}`, who: "Commentary", perDay: "Per day", perNight: "Per night", best: "Man of the match" },
+    words: { hud: "Match report", intro: `${EVERY} derby`, steps: "Steps", sleep: "Rest", heart: "Fitness", quests: `Game plan: ${nextMonth}`, outroEye: "Full time", outro: `Next fixture: ${nextMonth}`, who: "Commentary", perDay: "Per day", perNight: "Per night", best: "Man of the match" },
     world(g, t) {
       const gr = g.createLinearGradient(0, 0, 0, 900); gr.addColorStop(0, "#050914"); gr.addColorStop(1, "#14223a"); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1920);
       [[120, 120], [960, 120]].forEach(([x, y]) => {
@@ -345,7 +349,7 @@ const THEMES = {
 
   notes: {
     res: [1080, 1920], pop: "wobble", stroke: "#1d2b5a",
-    words: { hud: "Field notes", intro: "Month in review", steps: "Steps", sleep: "Sleep", heart: "Heart", quests: `To do in ${nextMonth}`, outroEye: "Notebook closed", outro: `See you in ${nextMonth}`, who: "note", perDay: "a day, on average", perNight: "a night, on average", best: "Best day" },
+    words: { hud: "Field notes", intro: `${NOUN} in review`, steps: "Steps", sleep: "Sleep", heart: "Heart", quests: `To do in ${nextMonth}`, outroEye: "Notebook closed", outro: `See you in ${nextMonth}`, who: "note", perDay: "a day, on average", perNight: "a night, on average", best: "Best day" },
     world(g, t) {
       g.fillStyle = "#f6f0df"; g.fillRect(0, 0, 1080, 1920);
       for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(120,100,60,${rand(i + 3) * 0.06})`; g.fillRect(rand(i) * 1080, rand(i + 1) * 1920, 3, 3); }
@@ -366,7 +370,7 @@ const THEMES = {
 };
 const NAME = THEMES[D.theme] ? D.theme : "retro", TH = THEMES[NAME], WD = TH.words;
 document.documentElement.classList.add(`th-${NAME}`);
-const TICKER = `${D.month.label.toUpperCase()} HEALTH REPORT   •   STEPS, SLEEP AND RECOVERY VS ${D.prev.month_name.toUpperCase()}   •   WELLNESS PATTERNS, NOT MEDICAL ADVICE   •   `;
+const TICKER = `${D.month.label.toUpperCase()} HEALTH REPORT   •   STEPS, SLEEP AND RECOVERY VS ${D.prev.label.toUpperCase()}   •   WELLNESS PATTERNS, NOT MEDICAL ADVICE   •   `;
 
 function drawIcon(cv, name) {
   if (TH.icon) return TH.icon(cv, name);
@@ -469,7 +473,7 @@ const SCENES = {
       r.innerHTML = `<canvas class="icon"></canvas><div><div class="n">${label}</div><div class="s">${PREV}: ${fmt(k, mean(k, A))} ${unit}</div></div><div style="text-align:right"><div class="v">${fmt(k, mean(k, B))}</div><div class="tag ${status(m)}" style="margin-top:12px;font-size:0.8em">${arrow(m)} ${esc(deltaText(m))}</div></div>`;
       drawIcon($("canvas", r), k === "vitality" ? "star" : "heart"); box.appendChild(r); return r;
     });
-    if (!nodes.length) box.innerHTML = `<div class="line">No overnight heart data this month.</div>`;
+    if (!nodes.length) box.innerHTML = `<div class="line">No overnight heart data in this period.</div>`;
     return (p) => { pop($(".row", root), p, 0); pop(box, p, 0.04); nodes.forEach((n, i) => pop(n, p, 0.1 + i * 0.12)); };
   } },
   actions: { dur: 3.5, build(root) {
@@ -499,7 +503,7 @@ const timeline = [];
 let t0 = 0;
 timeline.forEach((x) => { x.start = t0; t0 += x.dur; });
 const DURATION = t0;
-$("#hudL").textContent = `${CUR} ${D.month.key.slice(0, 4)}`;
+$("#hudL").textContent = D.month.hud || `${CUR} ${D.month.key.slice(0, 4)}`;
 $("#hudR").textContent = WD.hud;
 $("#who").textContent = WD.who;
 const headline = D.headline || "";

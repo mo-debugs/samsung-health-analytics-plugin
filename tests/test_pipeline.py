@@ -111,6 +111,21 @@ def test_pipeline(export, monkeypatch, tmp_path):
     with pytest.raises(ValueError):
         video.build_payload("2025-03", theme="disco")
 
+    # quarters, half years and years: compared with the period just before, or any period of the same kind
+    assert video.parse_period("2026-q3")[1:] == (date(2026, 7, 1), date(2026, 9, 30))
+    assert video.parse_period("2026-H1")[0] == "half" and video.parse_period("2026")[2] == date(2026, 12, 31)
+    for bad in ("2026-Q5", "2026-H3", "26-01", "2026/03"):
+        with pytest.raises(ValueError):
+            video.parse_period(bad)
+    assert video.default_period("quarter") == "2024-Q4" and video.default_period("year") == "2024"
+    q = video.build_payload("2025-Q1")
+    assert (q["period_kind"], q["month"]["label"], q["prev"]["label"], q["month"]["next"]) == ("quarter", "Q1 2025", "Q4 2024", "Q2 2025")
+    assert q["month"]["days_in_month"] == 90 and video.auto_story(q)["headline"].startswith("Q1 2025")
+    yoy = video.build_payload("2025-03", vs="2024-03")
+    assert (yoy["month"]["short"], yoy["prev"]["short"]) == ("Mar '25", "Mar '24")
+    with pytest.raises(ValueError):
+        video.build_payload("2025-Q1", vs="2024-12")
+
     # sound effects: deterministic, the right length, never louder than full scale
     import wave
     from shealth import sfx

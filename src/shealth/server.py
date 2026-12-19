@@ -267,18 +267,23 @@ def render_dashboard(actions: list[dict], headline: str | None = None, subtitle:
 # ---------------------------------------------------------------- monthly video
 
 @tool
-def video_payload(month: str | None = None, theme: str | None = None) -> dict:
-    """Everything the monthly highlights video shows: one month (YYYY-MM, default the latest complete month)
-    against the month before, home days only. Read this before writing the video story.
+def video_payload(month: str | None = None, theme: str | None = None, kind: str | None = None,
+                  vs: str | None = None) -> dict:
+    """Everything the highlights video shows: one period against another, home days only. Read this before
+    writing the video story. month: the period key, YYYY-MM, YYYY-Q1..Q4, YYYY-H1/H2 or YYYY; default the
+    latest complete period of kind (month, quarter, half, year; default month). vs: the period to compare with,
+    default the one just before (Q3 vs Q2, H2 vs H1, 2026 vs 2025); e.g. 2025-Q3 for year over year.
     theme (retro, space, match, news, notes) only sets the tone of the words you write."""
-    return video.build_payload(month, theme=theme)
+    return video.build_payload(month, theme=theme, kind=kind, vs=vs)
 
 
 @tool
 def render_video(actions: list[dict], headline: str | None = None, captions: dict | None = None,
-                 trip_labels: list[dict] | None = None, month: str | None = None, theme: str | None = None,
+                 trip_labels: list[dict] | None = None, month: str | None = None, kind: str | None = None,
+                 vs: str | None = None, theme: str | None = None,
                  sound: bool = True, mp4: bool = True, return_html: bool = False) -> dict:
-    """Render the ~20 second monthly highlights: an animated HTML page and, with mp4=True, a
+    """Render the ~20 second highlights of a month, quarter, half year or year (month, kind and vs as in
+    video_payload): an animated HTML page and, with mp4=True, a
     1080x1920 H.264 MP4 that WhatsApp accepts. Scenes: intro, steps, sleep, heart, actions, outro.
     theme: retro (16-bit RPG, default), space (Mission Control), match (Matchday scoreboard),
     news (Newsroom broadcast) or notes (hand-drawn Field Notes). sound: the theme's sound effects
@@ -287,7 +292,7 @@ def render_video(actions: list[dict], headline: str | None = None, captions: dic
     actions: 3 goals of {title, target}; title at most 6 words, target measurable from next month's export.
     The MP4 takes about a minute. Returns the paths; publish the HTML as an artifact."""
     story = {"actions": actions, "headline": headline, "captions": captions, "trip_labels": trip_labels}
-    payload = video.build_payload(month, story, theme)
+    payload = video.build_payload(month, story, theme, kind, vs)
     try:
         res = video.render(payload, mp4_out=video.MP4_OUT if mp4 else None, sound=sound)
     except RuntimeError as e:  # no browser or ffmpeg: still give the page

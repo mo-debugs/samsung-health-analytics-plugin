@@ -54,38 +54,94 @@ def default_theme() -> str:
 
 
 
-def _month_bounds(key: str) -> tuple[date, date]:
-    y, m = map(int, key.split("-"))
-    return date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
+PERIOD_KEYS = ("key", "kind", "name", "label", "month_name", "short", "hud", "next", "next_short", "start", "end", "days_in_month")
+KINDS = ("month", "quarter", "half", "year")
+NOUN = {"month": "month", "quarter": "quarter", "half": "half-year", "year": "year"}
 
 
-def default_month() -> str:
-    """The latest complete calendar month in the data (the current month if the data ends on its last day)."""
+def parse_period(key: str) -> tuple[str, date, date]:
+    """A period key: YYYY-MM (month), YYYY-Q1..Q4 (quarter), YYYY-H1/H2 (half year) or YYYY (year)."""
+    k = key.strip().upper()
+    try:
+        if len(k) == 4:
+            y = int(k)
+            return "year", date(y, 1, 1), date(y, 12, 31)
+        y, rest = int(k[:4]), k[5:]
+        if k[4] != "-":
+            raise ValueError
+        if rest[0] in "QH":
+            n, size = int(rest[1:]), 3 if rest[0] == "Q" else 6
+            if not 1 <= n <= 12 // size:
+                raise ValueError
+            m0 = (n - 1) * size + 1
+            end_m = m0 + size - 1
+            return ("quarter" if size == 3 else "half"), date(y, m0, 1), date(y, end_m, calendar.monthrange(y, end_m)[1])
+        m = int(rest)
+        return "month", date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
+    except (ValueError, IndexError):
+        raise ValueError(f"bad period {key!r}: use YYYY-MM, YYYY-Q1..Q4, YYYY-H1/H2 or YYYY") from None
+
+
+def period_key(kind: str, d: date) -> str:
+    """The key of the period of this kind that contains day d."""
+    return {"month": f"{d.year}-{d.month:02d}", "quarter": f"{d.year}-Q{(d.month - 1) // 3 + 1}",
+            "half": f"{d.year}-H{(d.month - 1) // 6 + 1}", "year": f"{d.year}"}[kind]
+
+
+def default_period(kind: str = "month") -> str:
+    """The latest complete period of this kind in the data (the current one if the data ends on its last day)."""
+    if kind not in KINDS:
+        raise ValueError(f"unknown period kind {kind!r}, choose one of {', '.join(KINDS)}")
     (last,) = an.connect().execute("select max(day) from daily").fetchone()
     if last is None:
         raise ValueError("the database has no days yet: load an export first")
-    if (last + timedelta(1)).month == last.month:
-        last = last.replace(day=1) - timedelta(1)
-    return last.strftime("%Y-%m")
+    _, start, end = parse_period(period_key(kind, last))
+    return period_key(kind, start - timedelta(1)) if last < end else period_key(kind, last)
+
+
+def default_month() -> str:
+    return default_period("month")
+
+
+def _names(kind: str, start: date) -> dict:
+    if kind == "month":
+        return {"label": start.strftime("%B %Y"), "month_name": start.strftime("%B"), "short": start.strftime("%b")}
+    if kind == "year":
+        return {"label": f"{start.year}", "month_name": f"{start.year}", "short": f"{start.year}"}
+    tag = f"Q{(start.month - 1) // 3 + 1}" if kind == "quarter" else f"H{(start.month - 1) // 6 + 1}"
+    return {"label": f"{tag} {start.year}", "month_name": tag, "short": tag}
 
 
 def _period(key: str) -> dict:
-    start, end = _month_bounds(key)
-    p = an._period(start.strftime("%b %Y"), start, end)
-    return {**p, "key": key, "label": start.strftime("%B %Y"), "month_name": start.strftime("%B"), "days_in_month": end.day}
+    kind, start, end = parse_period(key)
+    names = _names(kind, start)
+    nxt = _names(kind, end + timedelta(1))
+    if kind == "month":
+        nxt["month_name"] = (end + timedelta(1)).strftime("%B")
+    p = an._period(f"{names['short']} {start.year}" if kind != "year" else names["short"], start, end)
+    return {**p, **names, "key": period_key(kind, start), "kind": kind, "hud": names["label"] if kind != "month" else start.strftime("%b %Y"),
+            "next": nxt["month_name"] if kind in ("month", "year") else nxt["label"], "next_short": nxt["short"],
+            "days_in_month": (end - start).days + 1}
 
 
-def build_payload(month: str | None = None, story: dict | None = None, theme: str | None = None) -> dict:
-    """Everything the highlights video shows. month: YYYY-MM, default the latest complete month."""
+def build_payload(month: str | None = None, story: dict | None = None, theme: str | None = None,
+                  kind: str | None = None, vs: str | None = None) -> dict:
+    """Everything the highlights video shows. month: a period key (YYYY-MM, YYYY-Q3, YYYY-H2 or YYYY),
+    default the latest complete period of `kind` (month). vs: the period to compare with, default the one
+    just before (Q3 vs Q2, H2 vs H1, 2026 vs 2025); any key of the same kind, e.g. 2025-Q3 for year over year."""
     theme = theme or default_theme()
     if theme not in THEMES:
         raise ValueError(f"unknown theme {theme!r}, choose one of {', '.join(THEMES)}")
-    key = month or default_month()
-    try:
-        start, _ = _month_bounds(key)
-    except ValueError:
-        raise ValueError(f"bad month {key!r}, expected YYYY-MM") from None
-    cur, prev = _period(key), _period((start - timedelta(1)).strftime("%Y-%m"))
+    key = month or default_period(kind or "month")
+    kind, start, _ = parse_period(key)
+    cur = _period(key)
+    prev = _period(vs or period_key(kind, start - timedelta(1)))
+    if prev["kind"] != kind:
+        raise ValueError(f"compare like with like: {key} is a {kind}, {vs} is a {prev['kind']}")
+    if prev["start"] >= cur["start"]:
+        raise ValueError(f"vs must be a period before {key}")
+    if cur["short"] == prev["short"]:  # same quarter or month in two years: say which year
+        cur["short"], prev["short"] = (f"{x['short']} '{str(x['start'])[2:4]}" for x in (cur, prev))
     periods = [prev, cur]
     con = an.connect()
     n_cur = con.execute("select count(*) from daily where day between ? and ?", [cur["start"], cur["end"]]).fetchone()[0]
@@ -121,8 +177,9 @@ def build_payload(month: str | None = None, story: dict | None = None, theme: st
         "generated_at": datetime.now().isoformat(timespec="minutes"),
         "duration_s": DURATION_S,
         "theme": theme,
-        "month": {k: cur[k] for k in ("key", "name", "label", "month_name", "start", "end", "days_in_month")},
-        "prev": {k: prev[k] for k in ("key", "name", "label", "month_name", "start", "end", "days_in_month")},
+        "period_kind": kind,
+        "month": {k: cur[k] for k in PERIOD_KEYS},
+        "prev": {k: prev[k] for k in PERIOD_KEYS},
         "compare": cmp,
         "days": by,
         "totals": {r.pop("period"): r for r in totals},
@@ -148,6 +205,10 @@ def auto_story(payload: dict) -> dict:
     cmp, a, b = payload["compare"], payload["compare"]["a"], payload["compare"]["b"]
     m = {r["metric"]: r for r in cmp["metrics"]}
     prev, cur = payload["prev"]["month_name"], payload["month"]["month_name"]
+    noun = NOUN.get(payload.get("period_kind", "month"), "month")
+    if prev == cur or noun != "month":  # Q4 2026 reads better than Q4; and say the year when both are Q4
+        prev, cur = payload["prev"]["label"], payload["month"]["label"]
+    few = round(0.65 * payload["month"].get("days_in_month", 30))  # under this many nights, say the data is thin
     cap, heads = {}, []
 
     def moved(r):
@@ -172,7 +233,7 @@ def auto_story(payload: dict) -> dict:
             heads.append((abs(sl["effect_size_d"]), f"Sleep {word} {abs(mins)} min"))
         else:
             cap["sleep"] = "Sleep held steady."
-        if sl[b].get("n") and sl[b]["n"] < 20:
+        if sl[b].get("n") and sl[b]["n"] < few:
             cap["sleep"] += f" {sl[b]['n']} nights recorded."
     hv = m.get("sleeping_hrv")
     if hv and hv[b]["mean"] is not None:
@@ -190,18 +251,18 @@ def auto_story(payload: dict) -> dict:
             acts.append({"title": "Win back your sleep", "target": f"{hm(sl[a]['mean'])} a night (now {hm(sl[b]['mean'])})"})
         else:
             acts.append({"title": "Protect your sleep", "target": f"{hm(sl[b]['mean'])}+ a night"})
-        if sl[b].get("n") and sl[b]["n"] < 20:
-            acts.append({"title": "Wear the watch to bed", "target": f"25+ nights recorded (now {sl[b]['n']})"})
+        if sl[b].get("n") and sl[b]["n"] < few:
+            acts.append({"title": "Wear the watch to bed", "target": f"{round(few * 1.25)}+ nights recorded (now {sl[b]['n']})"})
     bt = m.get("bedtime_h")
     if len(acts) < 3 and bt and bt[b]["mean"] is not None:
         acts.append({"title": "Keep a steady bedtime", "target": f"Lights out by {an.fmt_clock(bt[b]['mean'])}"})
     heads.sort(reverse=True)
-    headline = f"{cur}: {heads[0][1]}." if heads else f"{cur}: a steady month."
-    cap["intro"] = f"{cur} vs {prev}. {heads[0][1] + '.' if heads else 'A steady month.'}"
+    headline = f"{cur}: {heads[0][1]}." if heads else f"{cur}: a steady {noun}."
+    cap["intro"] = f"{cur} vs {prev}. {heads[0][1] + '.' if heads else f'A steady {noun}.'}"
     theme = payload.get("theme") if payload.get("theme") in THEMES else "retro"
     cap["outro"] = OUTRO[theme]
     if acts:
-        cap["actions"] = f"{len(acts[:3])} {GOALS[theme]} for next month."
+        cap["actions"] = f"{len(acts[:3])} {GOALS[theme]} for next {noun}."
     return {"headline": headline, "captions": cap, "actions": acts[:3]}
 
 
@@ -316,8 +377,11 @@ def render(payload: dict, html_out: Path = HTML_OUT, mp4_out: Path | None = MP4_
 
 
 def main(argv: list[str] | None = None) -> None:
-    p = argparse.ArgumentParser(description="Render the monthly highlights page and MP4")
-    p.add_argument("--month", help="YYYY-MM (default: the latest complete month)")
+    p = argparse.ArgumentParser(description="Render the highlights page and MP4 (month, quarter, half year or year)")
+    p.add_argument("--period", "--month", dest="period",
+                   help="YYYY-MM, YYYY-Q1..Q4, YYYY-H1/H2 or YYYY (default: the latest complete period of --kind)")
+    p.add_argument("--kind", choices=KINDS, help="with no --period: month (default), quarter, half or year")
+    p.add_argument("--vs", help="the period to compare with (default: the one just before; e.g. 2025-Q3 for year over year)")
     p.add_argument("--story", type=Path, help=f"JSON file with any of {', '.join(STORY_KEYS)}")
     p.add_argument("--payload", type=Path, help="a ready payload JSON (skips the database)")
     p.add_argument("--html", type=Path, default=HTML_OUT)
@@ -334,7 +398,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.payload:
         payload = {**json.loads(args.payload.read_text()), **{k: v for k, v in story.items() if k in STORY_KEYS}}
     else:
-        payload = build_payload(args.month, story, args.theme)
+        payload = build_payload(args.period, story, args.theme, args.kind, args.vs)
     if args.theme:
         payload["theme"] = args.theme
     if args.auto_story:
