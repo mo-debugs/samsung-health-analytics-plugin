@@ -332,7 +332,7 @@ def video_payload(month: str | None = None, theme: str | None = None, kind: str 
 
 
 @tool
-def render_video(actions: list[dict], headline: str | None = None, captions: dict | None = None,
+def render_video(actions: list[dict] | None = None, headline: str | None = None, captions: dict | None = None,
                  trip_labels: list[dict] | None = None, month: str | None = None, kind: str | None = None,
                  vs: str | None = None, theme: str | None = None,
                  sound: bool = True, mp4: bool = True, return_html: bool = False) -> dict:
@@ -344,9 +344,15 @@ def render_video(actions: list[dict], headline: str | None = None, captions: dic
     (never music) in the page and the MP4.
     headline: at most 8 words. captions: per scene, the line typed in the dialogue box (at most 10 words, digits ok).
     actions: 3 goals of {title, target}; title at most 6 words, target measurable from next month's export.
+    Leave the story out (no actions, headline or captions) to write it from the numbers: 0 tokens, as at setup.
     The MP4 takes about a minute. Returns the paths; publish the HTML as an artifact."""
     story = {"actions": actions, "headline": headline, "captions": captions, "trip_labels": trip_labels}
     payload = video.build_payload(month, story, theme, kind, vs)
+    for k, v in video.auto_story(payload).items():  # fill whatever the story left out
+        if isinstance(v, dict):
+            payload[k] = {**v, **(payload.get(k) or {})}
+        elif not payload.get(k):
+            payload[k] = v
     try:
         res = video.render(payload, mp4_out=video.MP4_OUT if mp4 else None, sound=sound)
     except RuntimeError as e:  # no browser or ffmpeg: still give the page

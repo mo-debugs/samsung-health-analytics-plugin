@@ -53,6 +53,12 @@ If the user wants a weekly check-in, the weekly report compares the last 7 days 
 
 For a one-off question ("compare March with April") use `compare_periods` with `a_range` and `b_range` instead of saving periods.
 
-## Then
+## Then: the report and the video, without asking
 
-Offer the dashboard (`health-dashboard` skill) or answer their question with the analysis tools.
+Setup ends with both, so the user sees what they signed up for:
+
+1. Build and publish the report (`health-dashboard` skill).
+2. Right after, call `render_video` with no story: it uses the saved theme and period and writes the words from the numbers (0 tokens). It takes about a minute, so say "Making your video, about a minute" first. Publish the returned `html` as an artifact and give the MP4 path in one line ("Ready for WhatsApp: …").
+3. Then offer to answer questions.
+
+If the latest full period isn't in the data yet (`no data for …`), skip the video and say when it will come.
