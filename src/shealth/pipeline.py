@@ -145,24 +145,56 @@ def render_outputs(story: str = "keep", video: bool = False, cadence: str = "mon
     brief_path.write_text(json.dumps({**st.brief(payload), "story": text}, indent=2))
     res = {"dashboard": str(path), "highlights": str(brief_path), "story": how}
     if video:
-        res["video"] = render_video(text) if cadence == "monthly" else "skipped: the video covers a full month"
+        res["video"] = render_video(text) if cadence == "monthly" else "skipped: the video covers a full month or more"
     return res
 
 
-def render_video(text: dict) -> str:
-    """Monthly highlights video (latest full month vs the one before) via `shealth-video`, if installed."""
+VIDEO_STATE = "videos.json"
+
+
+def video_outputs(kind: str) -> tuple[Path, Path]:
+    """Where each kind of video goes: the monthly one keeps highlights.html/.mp4."""
+    stem = "highlights" if kind == "month" else f"highlights-{kind}"
+    return an.HOME / f"{stem}.html", an.HOME / f"{stem}.mp4"
+
+
+def render_video(text: dict) -> str | dict:
+    """The highlights videos the user chose at setup (month by default; quarter, half year, year), each
+    rendered once when a new complete period is in the data, via `shealth-video` if installed."""
+    from . import prefs, video
     exe = Path(sys.executable).with_name("shealth-video")
     exe = str(exe) if exe.exists() else shutil.which("shealth-video")
     if not exe:
-        return "skipped: install the video extra (uv sync --extra video) to get a video each month"
+        return "skipped: install the video extra (uv sync --extra video) to get the highlights video"
     story_file = an.HOME / "video_story.json"
-    # the dashboard's actions compare its own periods; the video writes month-vs-month quests itself
+    # the dashboard's actions compare its own periods; the video writes its own period-vs-period quests
     story_file.write_text(json.dumps({k: text[k] for k in ("trip_labels",) if text.get(k)}))
-    done = subprocess.run([exe, "--auto-story", "--story", str(story_file)], capture_output=True, text=True,
-                          env={**os.environ, "SHEALTH_HOOK_OFF": "1"})
-    if done.returncode:
-        return f"failed: {(done.stderr or done.stdout).strip()[-300:]}"
-    return str(an.HOME / "highlights.mp4")
+    state_path = an.HOME / VIDEO_STATE
+    try:
+        state = json.loads(state_path.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        state = {}
+    out = {}
+    for kind in prefs.load(an.HOME)["video_every"]:
+        try:
+            key = video.default_period(kind)
+        except ValueError as e:
+            out[kind] = f"skipped: {e}"
+            continue
+        html, mp4 = video_outputs(kind)
+        if state.get(kind) == key and mp4.exists():
+            out[kind] = f"up to date ({key}): {mp4}"
+            continue
+        done = subprocess.run([exe, "--auto-story", "--story", str(story_file), "--period", key,
+                               "--html", str(html), "-o", str(mp4)], capture_output=True, text=True,
+                              env={**os.environ, "SHEALTH_HOOK_OFF": "1"})
+        if done.returncode:
+            out[kind] = f"failed: {(done.stderr or done.stdout).strip()[-300:]}"
+            continue
+        state[kind] = key
+        out[kind] = str(mp4)
+    state_path.write_text(json.dumps(state))
+    return out["month"] if list(out) == ["month"] else out
 
 
 def _wait_until_stable(p: Path, settle: float) -> None:

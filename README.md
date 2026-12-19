@@ -161,7 +161,7 @@ An export that was already loaded is skipped, and a file that is still syncing i
 
 ## Monthly highlights video
 
-Say **"Make my monthly video."** Claude compares the latest complete month with the month before and writes the dialogue and three goals. Quarters, half years and years work the same way: "quarterly video" (Q3 vs Q2), "first half vs second half" (H2 vs H1), "yearly video" (2026 vs 2025), or "Q3 against Q3 last year". Pick a theme, or say "in the newsroom theme":
+Say **"Make my monthly video."** Claude compares the latest complete month with the month before and writes the dialogue and three goals. At setup Claude asks once how often you want a video (monthly, quarterly, every half year, yearly, or several) and which theme, saves it in `~/.samsung-health/preferences.json`, and doesn't ask again. The autopilot then renders each chosen video once its period is complete (`highlights.mp4` for months, `highlights-quarter.mp4` and so on), and export reminders follow the same rhythm. On request, quarters, half years and years work the same way: "quarterly video" (Q3 vs Q2), "first half vs second half" (H2 vs H1), "yearly video" (2026 vs 2025), or "Q3 against Q3 last year". Pick a theme, or say "in the newsroom theme":
 
 | Theme | Look | Sound effects (never music) |
 |---|---|---|

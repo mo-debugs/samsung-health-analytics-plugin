@@ -126,6 +126,17 @@ def test_pipeline(export, monkeypatch, tmp_path):
     with pytest.raises(ValueError):
         video.build_payload("2025-Q1", vs="2024-12")
 
+    # choices asked once at setup drive the defaults
+    from shealth import prefs
+    monkeypatch.setattr(an, "HOME", tmp_path)
+    assert prefs.load(an.HOME)["asked"] is False
+    prefs.save("notes", ["year", "quarter"], home=an.HOME)
+    assert prefs.load(an.HOME) | {} == {"video_theme": "notes", "video_every": ["quarter", "year"], "asked": True}
+    assert video.default_theme() == "notes" and video.default_kind() == "quarter" and prefs.remind_after_days(an.HOME) == 91
+    assert video.build_payload("2025-Q1")["theme"] == "notes"
+    with pytest.raises(ValueError):
+        prefs.save(video_every=["weekly"], home=an.HOME)
+
     # sound effects: deterministic, the right length, never louder than full scale
     import wave
     from shealth import sfx

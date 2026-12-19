@@ -22,7 +22,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from . import analytics as an
-from . import sfx
+from . import prefs, sfx
 
 HTML_OUT = an.HOME / "highlights.html"
 MP4_OUT = an.HOME / "highlights.mp4"
@@ -49,8 +49,14 @@ GOALS = {"retro": "quests", "space": "objectives", "match": "points in the game 
 
 
 def default_theme() -> str:
-    t = os.environ.get("SHEALTH_VIDEO_THEME", "retro")
+    """$SHEALTH_VIDEO_THEME, else the theme the user chose at setup, else retro."""
+    t = os.environ.get("SHEALTH_VIDEO_THEME") or prefs.load(an.HOME)["video_theme"]
     return t if t in THEMES else "retro"
+
+
+def default_kind() -> str:
+    """The period the user chose at setup (the shortest if several), else month."""
+    return prefs.load(an.HOME)["video_every"][0]
 
 
 
@@ -132,7 +138,7 @@ def build_payload(month: str | None = None, story: dict | None = None, theme: st
     theme = theme or default_theme()
     if theme not in THEMES:
         raise ValueError(f"unknown theme {theme!r}, choose one of {', '.join(THEMES)}")
-    key = month or default_period(kind or "month")
+    key = month or default_period(kind or default_kind())
     kind, start, _ = parse_period(key)
     cur = _period(key)
     prev = _period(vs or period_key(kind, start - timedelta(1)))
@@ -150,10 +156,6 @@ def build_payload(month: str | None = None, story: dict | None = None, theme: st
 
     cmp = an.compare_periods(prev["name"], cur["name"], VIDEO_METRICS, True,
                              f"{prev['start']}..{prev['end']}", f"{cur['start']}..{cur['end']}")
-    days = an._rows(con, f"""
-        with {an._period_cte(periods)}
-        select period, day, steps, sleep_h, home from pd where period is not null order by day""")
-    by = {p["name"]: [{k: r[k] for k in ("day", "steps", "sleep_h", "home")} for r in days if r["period"] == p["name"]] for p in periods}
 
     totals = an._rows(con, f"""
         with {an._period_cte(periods)}
@@ -181,9 +183,7 @@ def build_payload(month: str | None = None, story: dict | None = None, theme: st
         "month": {k: cur[k] for k in PERIOD_KEYS},
         "prev": {k: prev[k] for k in PERIOD_KEYS},
         "compare": cmp,
-        "days": by,
         "totals": {r.pop("period"): r for r in totals},
-        "hourly": an.hourly_profile(periods=periods),
         "sleep_timing": an.sleep_timing(periods=periods),
         "best_day": best[0] if best else None,
         "best_night": best_sleep[0] if best_sleep else None,

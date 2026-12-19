@@ -15,7 +15,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from . import analytics as an
-from . import dashboard, video
+from . import dashboard, prefs, video
 from . import inbox as ib
 from . import story as story_text
 from .ingest import ingest
@@ -62,6 +62,18 @@ def setup_inbox() -> dict:
             "phone_steps": ib.share_hint(path, provider),
             "export_waiting": found.name if found else None,
             "next": "Tell the user phone_steps in one or two lines. If export_waiting is set, call ingest_export with no path."}
+
+
+@tool
+def preferences(video_theme: str | None = None, video_every: list[str] | None = None) -> dict:
+    """The user's saved video choices, asked once at setup. With no arguments, returns them: `asked` is False
+    until the user has answered, and then never ask again unless they bring it up.
+    video_theme: retro, space, match, news or notes. video_every: one or more of month, quarter, half, year:
+    how often a highlights video is made and how often the user is reminded to export (the shortest one).
+    Pass either to save it."""
+    if video_theme is None and video_every is None:
+        return prefs.load(an.HOME)
+    return prefs.save(video_theme, video_every, home=an.HOME)
 
 
 @tool

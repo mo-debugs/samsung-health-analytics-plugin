@@ -18,7 +18,7 @@ The video is a fixed design in `src/shealth/templates/highlights.html`: about 20
 ## Steps
 
 1. Call `overview`. If there is no data, follow the `health-setup` skill first.
-2. If the user has not picked a theme, offer the five in one line and go on with `retro` (or the one they used last). Call `video_payload`. The default is the latest complete month vs the month before. For other periods pass `month` as a key or `kind` for the latest complete one:
+2. Use the theme and period the user saved at setup (`preferences`); `video_payload` and `render_video` already default to them. Do not ask again. Only pass `theme`, `month`, `kind` or `vs` when the user asks for something else in this request. Call `video_payload`. For other periods pass `month` as a key or `kind` for the latest complete one:
 
    | user asks for | pass |
    |---|---|
