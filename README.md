@@ -22,6 +22,7 @@ You need [Claude Code](https://claude.com/claude-code) and [uv](https://docs.ast
    claude plugin marketplace add mo-debugs/samsung-health-analytics-plugin
    claude plugin install samsung-health-analytics@samsung-health-analytics-mcp
    ```
+   To get updates later: `claude plugin update samsung-health-analytics@samsung-health-analytics-mcp`.
    If adding the marketplace says its source doesn't match an `extraKnownMarketplaces` entry, an older copy is registered (for example a local folder). Run `claude plugin marketplace remove samsung-health-analytics-mcp`, then the two commands again.
 2. Say **"Set up my Samsung Health report."** Claude makes a `Samsung Health` folder in your cloud drive and asks once how often you want a video and in which theme.
 3. On your phone: Samsung Health > Settings > **Download personal data**, then **Share** it to that folder.
