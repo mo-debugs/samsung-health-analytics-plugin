@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Google+Sans+Code:wght@400;500;600&display=swap">
 <style>
 /* Layout: summary strip first, then the 24h clock as the hero, then the scorecard,
    month-by-month small multiples, the day calendar, sleep and plan.
@@ -43,8 +43,8 @@
   --radius: 8px;
   --shadow: 3px 3px 0 rgba(35, 38, 43, .07);
   --display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --body: "Google Sans Code", ui-monospace, "SF Mono", Menlo, monospace;
+  --mono: "Google Sans Code", ui-monospace, "SF Mono", Menlo, monospace;
 }
 /* night paper: used when the device is in dark mode */
 @media (prefers-color-scheme: dark) {
@@ -149,19 +149,21 @@ table.score { width: 100%; border-collapse: collapse; font-size: 14px; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .two > .panel { height: 100%; }
 
-/* tabs: header and the 4 biggest changes stay on top, the rest is in three short pages */
-.tabs { position: sticky; top: 0; z-index: 10; display: flex; gap: 4px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--hair); overflow-x: auto; }
-.tabs button { font: 500 14px/1 var(--body); color: var(--ink-2); background: transparent; border: 1px solid transparent; border-radius: var(--radius); padding: 9px 14px; cursor: pointer; white-space: nowrap; }
-.tabs button:hover { color: var(--ink); background: var(--surface); }
-.tabs button[aria-selected="true"] { color: var(--ink); background: var(--surface); border-color: var(--hair); box-shadow: var(--shadow); font-weight: 600; }
-.tabs button:focus-visible { outline: 2px solid var(--p1); outline-offset: 2px; }
+/* section nav: pinned while you scroll, each link jumps to its section */
+html { scroll-padding-top: 64px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+.tabs { position: sticky; top: 0; z-index: 10; display: flex; gap: 4px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--hair); overflow-x: auto; scrollbar-width: none; }
+.tabs a { font: 500 13.5px/1 var(--body); color: var(--ink-2); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius); padding: 9px 12px; white-space: nowrap; }
+.tabs a:hover { color: var(--ink); background: var(--surface); }
+.tabs a[aria-current="true"] { color: var(--ink); background: var(--surface); border-color: var(--hair); box-shadow: var(--shadow); font-weight: 600; }
+.tabs a:focus-visible { outline: 2px solid var(--p1); outline-offset: 2px; }
+.tabs a[hidden] { display: none; }
 .tabpage { display: grid; gap: 20px; }
-.tabpage[hidden] { display: none; }
 /* the step clock in a half-width card: clock on top, notes underneath */
 .two .hero { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .two .clock-wrap { max-width: 380px; }
 .two .score .bar { width: 120px; }
-@media print { .tabs { display: none; } .tabpage[hidden] { display: grid; } }
+@media print { .tabs { display: none; } }
 .sleep-row { display: grid; gap: 8px; padding-block: 10px; border-bottom: 1px solid var(--grid); }
 .sleep-row:last-of-type { border-bottom: 0; }
 .sleep-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink-2); }
@@ -205,7 +207,7 @@ svg text { font-family: var(--body); }
   .tile .big { font-size: 28px; }
   .score .bar { width: 110px; }
   .panel { padding: 16px; }
-  .tabs button { padding: 8px 9px; font-size: 13.5px; }
+  .tabs a { padding: 8px 9px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .draw { animation: rise .7s ease-out both; }
@@ -214,7 +216,7 @@ svg text { font-family: var(--body); }
 </style>
 
 <div class="wrap" id="app">
-  <header class="top">
+  <header class="top" id="top">
     <div class="eyebrow" id="eyebrow">Samsung Health</div>
     <h1 id="headline">Health trends</h1>
     <p class="lede" id="subtitle" hidden></p>
@@ -223,13 +225,18 @@ svg text { font-family: var(--body); }
 
   <section class="tiles" id="tiles" aria-label="Biggest differences"></section>
 
-  <nav class="tabs" role="tablist" aria-label="Report sections">
-    <button role="tab" id="t-overview" aria-controls="p-overview" aria-selected="true">Overview</button>
-    <button role="tab" id="t-trends" aria-controls="p-trends" aria-selected="false" tabindex="-1">Trends &amp; sleep</button>
-    <button role="tab" id="t-days" aria-controls="p-days" aria-selected="false" tabindex="-1">Every day &amp; trips</button>
+  <nav class="tabs" aria-label="Jump to a section">
+    <a href="#top" aria-current="true">Overview</a>
+    <a href="#clockPanel">When you move</a>
+    <a href="#scorePanel">Side by side</a>
+    <a href="#actionsPanel">Plan</a>
+    <a href="#monthPanel">Month by month</a>
+    <a href="#sleepPanel">Night &amp; week</a>
+    <a href="#calPanel">Every day</a>
+    <a href="#tripsPanel">Trips</a>
   </nav>
 
-  <div class="tabpage" role="tabpanel" id="p-overview" aria-labelledby="t-overview">
+  <div class="tabpage">
     <div class="two">
       <section class="panel" id="clockPanel">
         <div class="panel-head">
@@ -242,7 +249,7 @@ svg text { font-family: var(--body); }
         </div>
         <details><summary>Show as table</summary><div class="scroll-x" id="clockTable"></div></details>
       </section>
-      <section class="panel">
+      <section class="panel" id="scorePanel">
         <div class="panel-head">
           <h2 id="scoreTitle">Side by side</h2>
           <p>Daily averages on home days. Effect size (Cohen's d) decides the label: below 0.2 counts as the same.</p>
@@ -250,7 +257,7 @@ svg text { font-family: var(--body); }
         <div class="scroll-x"><table class="score" id="score"></table></div>
       </section>
     </div>
-    <section class="panel">
+    <section class="panel" id="actionsPanel">
       <div class="panel-head">
         <h2 id="actionsTitle">Next 30 days</h2>
         <p>Written by Claude from the numbers above. Wellness patterns, not medical advice.</p>
@@ -259,7 +266,7 @@ svg text { font-family: var(--body); }
     </section>
   </div>
 
-  <div class="tabpage" role="tabpanel" id="p-trends" aria-labelledby="t-trends" hidden>
+  <div class="tabpage">
     <section class="panel" id="monthPanel">
       <div class="panel-head">
         <h2>Month by month</h2>
@@ -268,7 +275,7 @@ svg text { font-family: var(--body); }
       <div class="multiples" id="multiples"></div>
       <div class="legend" id="monthLegend" style="margin-top:12px"></div>
     </section>
-    <section class="two">
+    <section class="two" id="sleepPanel">
       <div class="panel">
         <div class="panel-head"><h2>The night</h2><p>Average bedtime to wake time, and how often the night was split into more than one sleep.</p></div>
         <div id="sleep"></div>
@@ -281,8 +288,8 @@ svg text { font-family: var(--body); }
     </section>
   </div>
 
-  <div class="tabpage" role="tabpanel" id="p-days" aria-labelledby="t-days" hidden>
-    <section class="panel">
+  <div class="tabpage">
+    <section class="panel" id="calPanel">
       <div class="panel-head">
         <h2>Every day</h2>
         <p>Daily steps. Dots mark travel days, detected from your phone's timezone and left out of the comparisons. The strip shows the period each week belongs to.</p>
@@ -767,29 +774,27 @@ function actions() {
   });
 }
 
-/* ---------- tabs ---------- */
+/* ---------- section nav ---------- */
 function tabs() {
-  const btns = [...document.querySelectorAll('.tabs [role="tab"]')];
-  const show = (b, focus) => {
-    btns.forEach((x) => {
-      const on = x === b;
-      x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1;
-      document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
-    });
-    if (focus) b.focus();
-    const cw = $("#calWrap"); if (b.id === "t-days" && cw) cw.scrollLeft = cw.scrollWidth;  // newest days first in view
-    const top = $(".tabs").getBoundingClientRect().top;
-    if (top <= 0) window.scrollTo({ top: window.scrollY + top });  // keep the tabs where they were
+  const links = [...document.querySelectorAll(".tabs a")];
+  const target = (a) => document.querySelector(a.getAttribute("href"));
+  links.forEach((a) => { const t = target(a); if (!t || t.hidden) a.hidden = true; });
+  const live = links.filter((a) => !a.hidden);
+  const bar = $(".tabs");
+  const mark = (a) => {
+    live.forEach((x) => x.setAttribute("aria-current", x === a));
+    bar.scrollTo({ left: a.offsetLeft - 16 });  // keep the active link in view on phones
   };
-  btns.forEach((b, i) => {
-    b.addEventListener("click", () => show(b));
-    b.addEventListener("keydown", (e) => {
-      const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (k) { e.preventDefault(); show(btns[(i + k + btns.length) % btns.length], true); }
-      if (e.key === "Home") { e.preventDefault(); show(btns[0], true); }
-      if (e.key === "End") { e.preventDefault(); show(btns[btns.length - 1], true); }
-    });
-  });
+  // the active link is the last section whose top has passed just under the bar
+  const spy = () => {
+    let cur = live[0];
+    live.forEach((a) => { if (target(a).getBoundingClientRect().top <= 90) cur = a; });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = live[live.length - 1];
+    if (cur.getAttribute("aria-current") !== "true") mark(cur);
+  };
+  let raf = 0;
+  window.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(spy); }, { passive: true });
+  spy();
 }
 
 if (!D) {
