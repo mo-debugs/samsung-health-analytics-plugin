@@ -44,7 +44,13 @@ EXERCISE_LABELS = {
     "11007": "Cycling",
     "13001": "Hiking",
     "14001": "Swimming",
+    "10004": "Push-ups",
+    "15001": "Step machine",
+    "15002": "Weight machine",
+    "15003": "Exercise bike",
+    "15004": "Rowing machine",
     "15005": "Treadmill",
+    "15006": "Elliptical",
 }
 
 
