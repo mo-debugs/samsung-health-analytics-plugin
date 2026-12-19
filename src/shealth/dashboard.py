@@ -60,7 +60,7 @@ def build_payload(story: dict | None = None, cadence: str = "monthly", period: s
     story = {k: v for k, v in (story or {}).items() if k in STORY_KEYS and v}
     cmp = an.compare_periods()
     hourly = an.hourly_profile()
-    monthly = an.monthly_trends(an.DEFAULT_METRICS + ["workout_min"])
+    monthly = an.monthly_trends(an.DEFAULT_METRICS)
     con = an.connect()
     periods = an.load_periods()
     cal = an._rows(con, f"""
@@ -78,6 +78,7 @@ def build_payload(story: dict | None = None, cadence: str = "monthly", period: s
         "weekday": an.weekday_profile("steps")["by_period"],
         "sleep_timing": an.sleep_timing(),
         "trips": an.trips(),
+        "workouts": an.workout_summary(),
         "calendar": {k: [r[k] for r in cal] for k in ("day", "steps", "sleep_h", "sleep_score", "sleeping_hrv", "period", "home", "tz_offset_min")},
         "signals": _signals(cmp, hourly, monthly),
         **story,

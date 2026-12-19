@@ -20,7 +20,7 @@ Every question in this skill has fixed choices. In Claude Code, ask with the `As
 
 ## Get the export (one-time setup, no paths to type)
 
-Call `setup_inbox`. The first time it returns `options`: the cloud drives synced on this computer (Google Drive, OneDrive, Dropbox, iCloud Drive) plus "Downloads only". Ask the user with `AskUserQuestion`: "Where will you send the export from your phone?", one option per entry in `options` (a cloud drive's description: "A Samsung Health folder in your <drive> folder, synced by its app"; "Downloads only": "Email or Quick Share the zip to this computer"). With more than 4, offer the first 3 drives and "Downloads only"; the rest are reachable under Other. Never pick for them. Then call `setup_inbox` with `drive` set to their answer: it makes a `Samsung Health` folder in that drive's local folder and remembers it. The plugin never signs in to the drive; the drive's own app syncs the folder. `~/Downloads` is always checked as well. To change it later, call `setup_inbox` with another `drive`.
+Call `setup_inbox`. The first time it returns `options`: the cloud drives synced on this computer (Google Drive, OneDrive, Dropbox, iCloud Drive) plus "Downloads only". Ask the user with `AskUserQuestion`: "Where will you send the export from your phone?", one option per entry in `options`, none marked "(Recommended)" (a cloud drive's description: "A Samsung Health folder in your <drive> folder, synced by its app"; "Downloads only": "Email or Quick Share the zip to this computer"). With more than 4, offer the first 3 drives and "Downloads only"; the rest are reachable under Other. Never pick for them. Then call `setup_inbox` with `drive` set to their answer: it makes a `Samsung Health` folder in that drive's local folder and remembers it. The plugin never signs in to the drive; the drive's own app syncs the folder. `~/Downloads` is always checked as well. To change it later, call `setup_inbox` with another `drive`.
 
 Tell the user its `phone_steps` in one or two lines, for example: "On your phone: Samsung Health > profile > Settings > Download personal data. When it's done, tap Share and save it to Google Drive > Samsung Health. That's the only step, every month." Android phones have no iCloud Drive app, so if `provider` is iCloud Drive, suggest emailing or Quick Sharing the zip to this computer instead. If no cloud drive was found, Downloads is the easy path.
 
@@ -35,6 +35,8 @@ Report back in one line: how much data (in months) and how many trips were found
 ## Ask once: video theme and how often
 
 Call `preferences`. If `asked` is false, ask once, in the same `AskUserQuestion` call as the periods question below (4 questions):
+
+None of these four questions has a recommended answer: write the labels exactly as below, never add "(Recommended)" to any of them, and keep this order.
 
 0. "What should each update give you?": "Report" (the comparison page) and "Report + 20-second video" (plus a short video you can share). Save as `with_video`.
 1. "How often do you want a highlights video and report?" with `multiSelect: true`: "Monthly", "Quarterly", "Every 6 months", "Yearly". Map them to `month`, `quarter`, `half`, `year`.

@@ -37,6 +37,11 @@ def export(tmp_path):
     write_csv(d, "shealth.step_daily_trend", ["day_time", "source_type", "count", "distance", "calorie"], steps)
     write_csv(d, "shealth.sleep", ["com.samsung.health.sleep.start_time", "com.samsung.health.sleep.end_time", "com.samsung.health.sleep.time_offset", "sleep_duration", "sleep_score", "efficiency"], sleep)
     write_csv(d, "shealth.vitality_score", ["day_time", "total_score", "shr_value", "shrv_value"], vit)
+    # workouts: one 30-min run in A, two runs and a walk in B
+    ex = [["2025-01-03 07:00:00.000", "UTC+0100", "1002", 1800000],
+          ["2025-03-03 07:00:00.000", "UTC+0300", "1002", 1800000], ["2025-03-10 07:00:00.000", "UTC+0300", "1002", 1800000],
+          ["2025-03-11 07:00:00.000", "UTC+0300", "1001", 1200000]]
+    write_csv(d, "shealth.exercise", [f"com.samsung.health.exercise.{c}" for c in ("start_time", "time_offset", "exercise_type", "duration")], ex)
     periods = tmp_path / "periods.toml"
     periods.write_text(
         '[[period]]\nname = "A"\nstart = "2025-01-01"\nend = "2025-01-31"\ntz_offsets = ["+01:00"]\n\n'
@@ -89,6 +94,9 @@ def test_pipeline(export, monkeypatch, tmp_path):
     payload = json.loads(html.split("const D = ", 1)[1].split(";\nconst NS", 1)[0])
     assert payload["headline"] == "test"
     assert "unknown_key" not in payload
+    wo = payload["workouts"]
+    assert wo["by_period"]["B"]["minutes_per_week"] == 21.0  # 60 min over the 20 days with data; the walk is left out
+    assert [t["type"] for t in wo["types"]] == ["Running", "Walking"]
     # the user's own look: $SHEALTH_HOME/report.css lands after the THEME block
     monkeypatch.setattr(an, "HOME", tmp_path)
     (tmp_path / "report.css").write_text(":root { --bg: #fff; }")
@@ -200,7 +208,7 @@ def test_refresh_from_inbox(export, monkeypatch, tmp_path):
     auto = pipeline.refresh(inbox, force=True, out=out, story="auto")
     assert auto["story"] == "template (0 tokens)"
     payload = json.loads(out.read_text().split("const D = ", 1)[1].split(";\nconst NS", 1)[0])
-    assert payload["headline"] == "No real change between A and B."  # synthetic days have no variance
+    assert payload["headline"].startswith("Workouts: ")  # the only metric that varies in the synthetic days
     brief = json.loads((home / "brief.json").read_text())
     assert brief["metrics"]["steps"]["delta_pct"] == 80.0 and len(json.dumps(brief)) < 4000
 
