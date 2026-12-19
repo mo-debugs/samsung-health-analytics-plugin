@@ -5,7 +5,7 @@ description: Make the ~20 second highlights video of a month, quarter, half year
 
 # Highlights video
 
-The video is a fixed design in `src/shealth/templates/highlights.html`: about 20 seconds, 1080x1920, six scenes (intro, steps, sleep, heart, actions, outro), icons, no faces, no voice and never music. It compares one period with another, on home days: a month (default), quarter, half year or year with the one before, or with any period of the same kind (`vs`). Your job is the words and the theme. Never redesign the video.
+The video is a fixed design in `src/shealth/templates/highlights.html`: about 20 seconds, 1080x1920, seven scenes (intro, steps, workouts, sleep, heart, actions, outro; workouts only when the export has any), icons, no faces, no voice and never music. It compares one period with another, on home days: a month (default), quarter, half year or year with the one before, or with any period of the same kind (`vs`). Your job is the words and the theme. Never redesign the video.
 
 | theme | look | sound effects |
 |---|---|---|

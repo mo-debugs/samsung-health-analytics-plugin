@@ -383,11 +383,11 @@ def workouts(start: str | None = None, end: str | None = None) -> list[dict]:
         group by all order by 1, 4 desc""")
 
 
-def workout_summary() -> dict:
+def workout_summary(periods: list[dict] | None = None) -> dict:
     """Workouts per compared period: totals (walks left out, since the watch logs many on its own)
     and sessions / minutes per type, all as per-week rates so periods of any length compare."""
     con = connect()
-    periods = load_periods()
+    periods = periods or load_periods()
     cte = _period_cte(periods)
     days = {r["period"]: r["n_days"] for r in _rows(con, f"with {cte} select period, count(*) as n_days from pd where period is not null group by 1")}
     rows = _rows(con, f"""

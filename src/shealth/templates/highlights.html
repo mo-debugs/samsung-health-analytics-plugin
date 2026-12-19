@@ -155,6 +155,17 @@ canvas.icon { flex: none; width: 96px; height: 96px; }
     <div class="panel row" id="stepsBest" style="padding:30px 40px"><canvas class="icon" data-icon="trophy"></canvas><div><div class="label" id="bestLabel"></div><div class="line" id="stepsBestTxt" style="margin-top:10px"></div></div></div>
   </section>
 
+  <section class="scene" data-scene="workouts">
+    <div class="row"><canvas class="icon" data-icon="dumbbell"></canvas><h2 class="title" id="woTitle"></h2></div>
+    <div class="panel">
+      <div class="label" id="woUnit"></div>
+      <div class="huge" id="woBig"></div>
+      <span class="tag" id="woTag"></span>
+      <div class="bars" id="woBars"></div>
+    </div>
+    <div class="panel" id="woTypes" style="padding:30px 40px"></div>
+  </section>
+
   <section class="scene" data-scene="sleep">
     <div class="row"><canvas class="icon" data-icon="moon"></canvas><h2 class="title" id="sleepTitle"></h2></div>
     <div class="panel">
@@ -224,6 +235,7 @@ const PIX = {
   moon: ["....KKKK....", "..KKYYYYK...", ".KYYYYKK....", ".KYYYK......", "KYYYYK......", "KYYYYK......", "KYYYYK......", "KYYYYYK.....", ".KYYYYYKKKK.", ".KYYYYYYYYYK", "..KKYYYYYKK.", "....KKKKK..."],
   heart: ["............", ".KKK...KKK..", "KRRRK.KRRRK.", "KRWRRKRRRRK.", "KRRRRRRRRRK.", "KRRRRRRRRRK.", ".KRRRRRRRK..", "..KRRRRRK...", "...KRRRK....", "....KRK.....", ".....K......", "............"],
   star: [".....KK.....", "....KYYK....", "....KYYK....", "KKKKKYYKKKKK", "KYYYYYYYYYYK", ".KYYYYYYYYK.", "..KYYYYYYK..", "..KYYYYYYK..", ".KYYYKKYYYK.", ".KYYK..KYYK.", "KYKK....KKYK", "KK........KK"],
+  dumbbell: ["............", "............", "KK........KK", "KKK......KKK", "KRRK....KRRK", "KRRKKKKKKRRK", "KRRKWWWWKRRK", "KRRKKKKKKRRK", "KRRK....KRRK", "KKK......KKK", "KK........KK", "............"],
   trophy: ["KKKKKKKKKKKK", "KYYYYYYYYYYK", "KYKYYYYYYKYK", "KYKYYYYYYKYK", ".KKYYYYYYKK.", "..KYYYYYYK..", "...KYYYYK...", "....KYYK....", "....KYYK....", "...KKYYKK...", "..KYYYYYYK..", "..KKKKKKKK.."],
   flag: ["KK..........", "KRKKKK......", "KRRRRRKKK...", "KRRRRRRRRK..", "KRRRRRRRRK..", "KRRRRRKKK...", "KRKKKK......", "KK..........", "KK..........", "KK..........", "KK..........", "KK.........."],
   check: ["KKKKKKKKKKK.", "KBBKWWWKBBK.", "KBBKWWWKBBKK", "KBBKKKKKBBBK", "KBBBBBBBBBBK", "KBKKKKKKKKBK", "KBKWWWWWWKBK", "KBKWKKKKWKBK", "KBKWWWWWWKBK", "KBKWKKKKWKBK", "KBKWWWWWWKBK", "KKKKKKKKKKKK"],
@@ -233,6 +245,7 @@ const PAL = { K: "#1a1c2c", W: "#f4f4e8", R: "#e43b44", Y: "#f7d046", B: "#3b5dc
 const VEC = {
   shoe: "M2 16h8.5l2.5-4.5 4 2.5h4.5c1 0 1.5.8 1.5 1.6V18H2z M7 12.5l2 1.5 M9.5 10.5l2 1.5",
   moon: "M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z",
+  dumbbell: "M3 9.5v5 M5.5 7v10 M18.5 7v10 M21 9.5v5 M5.5 12h13",
   heart: "M12 20.5s-7.5-4.6-9.4-9.2C1.2 7.8 3.6 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.4 0 5.8 3.3 4.4 6.8-1.9 4.6-9.4 9.2-9.4 9.2z",
   star: "M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.6-.7z",
   trophy: "M7 3h10v5a5 5 0 0 1-10 0z M7 5H3.5c0 3 1.5 5 4 5.3 M17 5h3.5c0 3-1.5 5-4 5.3 M12 13v4 M9.5 17h5l1 4h-7z",
@@ -243,8 +256,8 @@ const VEC = {
 const THEMES = {
   retro: {
     res: [180, 320], pop: "step",
-    words: { hud: "Quest log", intro: `${EVERY} recap`, steps: "Steps", sleep: "Sleep", heart: "Recovery", quests: `${NEXT3} quests`, outroEye: "Game saved", outro: `See you in ${nextMonth}`, who: "Log", perDay: "Per day", perNight: "Per night", best: "Best day" },
-    moods: { intro: "dusk", steps: "day", sleep: "night", heart: "day", actions: "dusk", outro: "night" },
+    words: { hud: "Quest log", intro: `${EVERY} recap`, workouts: "Training", steps: "Steps", sleep: "Sleep", heart: "Recovery", quests: `${NEXT3} quests`, outroEye: "Game saved", outro: `See you in ${nextMonth}`, who: "Log", perDay: "Per day", perNight: "Per night", best: "Best day" },
+    moods: { intro: "dusk", steps: "day", workouts: "day", sleep: "night", heart: "day", actions: "dusk", outro: "night" },
     icon(cv, name) {
       const s = 8; cv.width = cv.height = 96; const g = cv.getContext("2d");
       PIX[name].forEach((row, y) => [...row].forEach((c, x) => { if (PAL[c]) { g.fillStyle = PAL[c]; g.fillRect(x * s, y * s, s, s); } }));
@@ -273,7 +286,7 @@ const THEMES = {
 
   space: {
     res: [1080, 1920], pop: "ease", stroke: "#5ee6ff",
-    words: { hud: "Mission log", intro: "Mission report", steps: "Steps", sleep: "Sleep cycle", heart: "Life support", quests: "Next objectives", outroEye: "Transmission ends", outro: `Next report: ${nextMonth}`, who: "Capcom", perDay: "Per day", perNight: "Per night", best: "Peak day" },
+    words: { hud: "Mission log", intro: "Mission report", workouts: "Training log", steps: "Steps", sleep: "Sleep cycle", heart: "Life support", quests: "Next objectives", outroEye: "Transmission ends", outro: `Next report: ${nextMonth}`, who: "Capcom", perDay: "Per day", perNight: "Per night", best: "Peak day" },
     world(g, t) {
       const gr = g.createLinearGradient(0, 0, 0, 1920); gr.addColorStop(0, "#02030a"); gr.addColorStop(1, "#0a1630"); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1920);
       for (let i = 0; i < 260; i++) {
@@ -297,7 +310,7 @@ const THEMES = {
 
   match: {
     res: [1080, 1920], pop: "ease", stroke: "#ffd34d",
-    words: { hud: "Match report", intro: `${EVERY} derby`, steps: "Steps", sleep: "Rest", heart: "Fitness", quests: `Game plan: ${nextMonth}`, outroEye: "Full time", outro: `Next fixture: ${nextMonth}`, who: "Commentary", perDay: "Per day", perNight: "Per night", best: "Man of the match" },
+    words: { hud: "Match report", intro: `${EVERY} derby`, workouts: "Training", steps: "Steps", sleep: "Rest", heart: "Fitness", quests: `Game plan: ${nextMonth}`, outroEye: "Full time", outro: `Next fixture: ${nextMonth}`, who: "Commentary", perDay: "Per day", perNight: "Per night", best: "Man of the match" },
     world(g, t) {
       const gr = g.createLinearGradient(0, 0, 0, 900); gr.addColorStop(0, "#050914"); gr.addColorStop(1, "#14223a"); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1920);
       [[120, 120], [960, 120]].forEach(([x, y]) => {
@@ -326,7 +339,7 @@ const THEMES = {
 
   news: {
     res: [1080, 1920], pop: "slide", stroke: "#ffffff", plate: "#c8102e",
-    words: { hud: "Health desk", intro: "Breaking", steps: "Steps", sleep: "Sleep", heart: "Recovery", quests: `What to watch in ${nextMonth}`, outroEye: "That's the news", outro: `Back in ${nextMonth}`, who: "Breaking", perDay: "Daily average", perNight: "Nightly average", best: "Record day" },
+    words: { hud: "Health desk", intro: "Breaking", workouts: "Workouts", steps: "Steps", sleep: "Sleep", heart: "Recovery", quests: `What to watch in ${nextMonth}`, outroEye: "That's the news", outro: `Back in ${nextMonth}`, who: "Breaking", perDay: "Daily average", perNight: "Nightly average", best: "Record day" },
     world(g, t) {
       const gr = g.createLinearGradient(0, 0, 1080, 1920); gr.addColorStop(0, "#06123a"); gr.addColorStop(1, "#163a8c"); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1920);
       g.save(); g.globalAlpha = 0.18; g.strokeStyle = "#9fc3ff"; g.lineWidth = 2;
@@ -349,7 +362,7 @@ const THEMES = {
 
   notes: {
     res: [1080, 1920], pop: "wobble", stroke: "#1d2b5a",
-    words: { hud: "Field notes", intro: `${NOUN} in review`, steps: "Steps", sleep: "Sleep", heart: "Heart", quests: `To do in ${nextMonth}`, outroEye: "Notebook closed", outro: `See you in ${nextMonth}`, who: "note", perDay: "a day, on average", perNight: "a night, on average", best: "Best day" },
+    words: { hud: "Field notes", intro: `${NOUN} in review`, workouts: "Workouts", steps: "Steps", sleep: "Sleep", heart: "Heart", quests: `To do in ${nextMonth}`, outroEye: "Notebook closed", outro: `See you in ${nextMonth}`, who: "note", perDay: "a day, on average", perNight: "a night, on average", best: "Best day" },
     world(g, t) {
       g.fillStyle = "#f6f0df"; g.fillRect(0, 0, 1080, 1920);
       for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(120,100,60,${rand(i + 3) * 0.06})`; g.fillRect(rand(i) * 1080, rand(i + 1) * 1920, 3, 3); }
@@ -370,7 +383,7 @@ const THEMES = {
 };
 const NAME = THEMES[D.theme] ? D.theme : "retro", TH = THEMES[NAME], WD = TH.words;
 document.documentElement.classList.add(`th-${NAME}`);
-const TICKER = `${D.month.label.toUpperCase()} HEALTH REPORT   •   STEPS, SLEEP AND RECOVERY VS ${D.prev.label.toUpperCase()}   •   WELLNESS PATTERNS, NOT MEDICAL ADVICE   •   `;
+const TICKER = `${D.month.label.toUpperCase()} HEALTH REPORT   •   STEPS, WORKOUTS, SLEEP AND RECOVERY VS ${D.prev.label.toUpperCase()}   •   WELLNESS PATTERNS, NOT MEDICAL ADVICE   •   `;
 
 function drawIcon(cv, name) {
   if (TH.icon) return TH.icon(cv, name);
@@ -431,7 +444,7 @@ function tag(node, m) { node.className = `tag ${status(m)}`; node.textContent = 
 const day = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 const SCENES = {
-  intro: { dur: 3, build(root) {
+  intro: { dur: 2.5, build(root) {
     $("#introEyebrow").textContent = WD.intro;
     $("#introMonth").textContent = D.month.label;
     $("#introVs").textContent = `vs ${D.prev.label}`;
@@ -446,6 +459,34 @@ const SCENES = {
       pop($(".row", root), p, 0); pop($(".panel", root), p, 0.04);
       counter($("#stepsBig"), fmtInt(v == null ? null : v * grow(p, 0.06, 0.3))); pop($("#stepsTag"), p, 0.3);
       b(p, 0.35); if (D.best_day) pop(best, p, 0.62);
+    };
+  } },
+  workouts: { dur: 3.5, build(root) {
+    const W = (D.workouts || {}).by_period || {}, wa = (W[A] || {}).sessions_per_week || 0, wb = (W[B] || {}).sessions_per_week || 0;
+    const tagNode = $("#woTag"), diff = wb - wa;
+    tagNode.className = `tag ${Math.abs(diff) < 0.5 ? "same" : diff > 0 ? "good" : "bad"}`;
+    tagNode.textContent = `${Math.abs(diff) < 0.05 ? "=" : diff > 0 ? "\u25B2" : "\u25BC"} ${diff >= 0 ? "+" : "-"}${Math.abs(diff).toFixed(1)} a week vs ${PREV}`;
+    $("#woTitle").textContent = WD.workouts || "Workouts"; $("#woUnit").textContent = "Workouts a week";
+    const box = $("#woBars"), max = Math.max(wa, wb) || 1;
+    const rows = [[PREV, wa, "var(--prev)"], [CUR, wb, "var(--cur)"]].map(([lab, v, col]) => {
+      const r = document.createElement("div"); r.className = "bar";
+      r.innerHTML = `<span class="k">${lab}</span><span class="meter" style="color:${col}"><i></i></span><span class="v">${v.toFixed(1)}</span>`;
+      box.appendChild(r); return { r, fill: $("i", r), w: v / max * 100 };
+    });
+    const types = ((D.workouts || {}).types || []).filter((t) => !t.walk && t.by_period[B]).slice(0, 3), more = $("#woTypes");
+    more.innerHTML = types.map((t) => {
+      const now = t.by_period[B].sessions_per_week, was = (t.by_period[A] || {}).sessions_per_week || 0;
+      return `<div class="line" style="font-size:46px;margin:6px 0">${esc(t.type)} ${now.toFixed(1)}/wk (was ${was.toFixed(1)})</div>`;
+    }).join("");
+    if (!types.length) more.remove();
+    return (p) => {
+      pop($(".row", root), p, 0); pop($(".panel", root), p, 0.04);
+      counter($("#woBig"), (wb * grow(p, 0.06, 0.3)).toFixed(1)); pop(tagNode, p, 0.3);
+      rows.forEach(({ r, fill, w }, i) => {
+        const a0 = 0.35 + i * 0.05; pop(r, p, a0);
+        fill.style.width = `${(TH.pop === "step" ? step(seg(p, a0, a0 + 0.25), 8) : ease(seg(p, a0, a0 + 0.25))) * w}%`;
+      });
+      if (types.length) pop(more, p, 0.62);
     };
   } },
   sleep: { dur: 4, build(root) {
@@ -464,7 +505,7 @@ const SCENES = {
       b(p, 0.35); if (items.length) pop(more, p, 0.62);
     };
   } },
-  heart: { dur: 3.5, build(root) {
+  heart: { dur: 3, build(root) {
     $("#heartTitle").textContent = WD.heart;
     const box = $("#heartStats");
     const items = [["sleeping_hrv", "Sleeping HRV", "ms"], ["sleeping_hr", "Sleeping HR", "bpm"], ["vitality", "Energy score", "/100"]].filter(([k]) => mean(k, B) != null);
