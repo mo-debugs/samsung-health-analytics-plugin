@@ -25,7 +25,7 @@ METRICS: dict[str, tuple[str, str, str, str]] = {
     "steps": ("Steps", "steps/day", "steps", "higher"),
     "distance_km": ("Distance", "km/day", "distance_km", "higher"),
     "active_min": ("Active time", "min/day", "active_min", "higher"),
-    "workout_min": ("Workouts (excl. walks)", "min/day", "workout_min", "higher"),
+    "workout_min": ("Workouts", "min/day, not counting walks", "workout_min", "higher"),
     "floors": ("Floors climbed", "floors/day", "floors", "higher"),
     "sleep_h": ("Sleep", "hours", "sleep_h", "higher"),
     "sleep_score": ("Sleep score", "0-100", "sleep_score", "higher"),
@@ -40,7 +40,7 @@ METRICS: dict[str, tuple[str, str, str, str]] = {
     "low_hr": ("Lowest daily HR (p5)", "bpm", "low_hr", "lower"),
     "stress": ("Stress", "0-100", "stress", "lower"),
 }
-DEFAULT_METRICS = ["steps", "active_min", "sleep_h", "sleep_score", "sleep_segments", "deep_min", "bedtime_h", "sleeping_hr", "sleeping_hrv", "vitality"]
+DEFAULT_METRICS = ["steps", "active_min", "workout_min", "sleep_h", "sleep_score", "sleep_segments", "deep_min", "bedtime_h", "sleeping_hr", "sleeping_hrv", "vitality"]
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
@@ -381,6 +381,35 @@ def workouts(start: str | None = None, end: str | None = None) -> list[dict]:
         from exercise e left join exercise_labels l using (type_code) left join pd on pd.day = e.day
         {('where ' + ' and '.join('e.' + w for w in where)) if where else ''}
         group by all order by 1, 4 desc""")
+
+
+def workout_summary() -> dict:
+    """Workouts per compared period: totals (walks left out, since the watch logs many on its own)
+    and sessions / minutes per type, all as per-week rates so periods of any length compare."""
+    con = connect()
+    periods = load_periods()
+    cte = _period_cte(periods)
+    days = {r["period"]: r["n_days"] for r in _rows(con, f"with {cte} select period, count(*) as n_days from pd where period is not null group by 1")}
+    rows = _rows(con, f"""
+        with {cte}
+        select pd.period, e.type_code = '1001' as walk, coalesce(l.label, 'Workout ' || e.type_code) as type,
+               count(*) as sessions, sum(e.duration_min) as minutes
+        from exercise e join pd on pd.day = e.day left join exercise_labels l using (type_code)
+        where pd.period is not null group by all""")
+    if not rows:
+        return {}
+    wk = lambda p: max(days.get(p, 0), 1) / 7
+    totals = {p: {"days": days.get(p, 0), "sessions_per_week": 0.0, "minutes_per_week": 0.0} for p in days}
+    types: dict[str, dict] = {}
+    for r in rows:
+        p = r["period"]
+        t = types.setdefault(r["type"], {"type": r["type"], "walk": bool(r["walk"]), "by_period": {}})
+        t["by_period"][p] = {"sessions_per_week": round(r["sessions"] / wk(p), 2), "minutes_per_week": round(r["minutes"] / wk(p), 1), "sessions": r["sessions"]}
+        if not r["walk"]:
+            totals[p]["sessions_per_week"] = round(totals[p]["sessions_per_week"] + r["sessions"] / wk(p), 2)
+            totals[p]["minutes_per_week"] = round(totals[p]["minutes_per_week"] + r["minutes"] / wk(p), 1)
+    order = sorted(types.values(), key=lambda t: (t["walk"], -sum(v["sessions_per_week"] for v in t["by_period"].values())))
+    return {"by_period": totals, "types": order}
 
 
 def run_sql(query: str, limit: int = 200) -> list[dict]:

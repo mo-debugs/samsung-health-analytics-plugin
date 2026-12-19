@@ -30,7 +30,7 @@ Each refresh writes these files to `~/.samsung-health/`:
 
 | File | What it is |
 |---|---|
-| `dashboard.html` | The report: latest periods side by side, month-by-month trends, trips, three actions |
+| `dashboard.html` | The report: latest periods side by side, month-by-month trends, workouts per week by type, trips, three actions |
 | `brief.json` | The highlights: every metric for both periods with % change and effect size, last month vs the 3 before, trips, and the story text |
 | `highlights.mp4` | A 20-second video of the latest full month against the month before (Playwright and ffmpeg come with the plugin; Chromium downloads itself on the first video) |
 | `report-quarter.html` (and `-month`, `-half`, `-year`) | The same report for each period you chose at setup: the latest full quarter against the one before, and so on |

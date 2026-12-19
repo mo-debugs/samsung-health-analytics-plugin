@@ -152,6 +152,13 @@ table.score { width: 100%; border-collapse: collapse; font-size: 14px; }
 .mini .t .now { font: 600 15px/1 var(--body); font-variant-numeric: tabular-nums; }
 .mini .drift { font-size: 12px; color: var(--muted); }
 
+.wo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 28px; align-items: start; }
+.wo-types { display: grid; gap: 12px; }
+.wo-row { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 4px 14px; align-items: center; }
+.wo-row .n { color: var(--ink-2); font-size: 13px; grid-row: span 2; }
+.wo-row .n small { display: block; color: var(--muted); font-size: 11.5px; }
+.wo-bar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wo-bar i { display: block; height: 10px; border-radius: 3px; min-width: 2px; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
 
 /* section nav: pinned while you scroll, each link jumps to its section, the current one is marked */
@@ -208,6 +215,7 @@ svg text { font-family: var(--body); }
   .multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero, .two { grid-template-columns: minmax(0, 1fr); }
   .actions { grid-template-columns: minmax(0, 1fr); }
+  .wo { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
   .multiples { grid-template-columns: minmax(0, 1fr); }
@@ -243,6 +251,7 @@ svg text { font-family: var(--body); }
     <a href="#actionsPanel">Plan</a>
     <a href="#monthPanel">Trends</a>
     <a href="#sleepPanel">Sleep &amp; week</a>
+    <a href="#workoutPanel">Workouts</a>
     <a href="#calPanel">Calendar</a>
     <a href="#tripsPanel">Trips</a>
   </nav>
@@ -296,6 +305,17 @@ svg text { font-family: var(--body); }
       <div class="legend" id="weekLegend" style="margin-top:10px"></div>
     </section>
   </div>
+
+  <section class="panel" id="workoutPanel">
+    <div class="panel-head">
+      <h2>Workouts</h2>
+      <p>Recorded workouts per week, so periods of different lengths compare fairly. Walks are listed but not counted in the totals: the watch logs many of them on its own.</p>
+    </div>
+    <div class="wo">
+      <div class="clock-notes" id="woTotals"></div>
+      <div class="wo-types" id="woTypes"></div>
+    </div>
+  </section>
 
   <section class="panel" id="calPanel">
     <div class="panel-head">
@@ -547,6 +567,7 @@ function scorecard(S) {
   D.compare.metrics.forEach((m) => {
     const a = m[S.A].mean, b = m[S.B].mean, st = statusOf(m);
     if (a == null && b == null) return;  // not tracked on this watch: leave the row out
+    if (m.metric === "workout_min" && !hasWorkouts()) return;
     const tr = html("tr", {},
       `<td>${esc(m.label)}<span class="unit">${esc(m.unit)}</span></td>
        <td class="v">${fmt(m.metric, a)}</td><td class="v">${fmt(m.metric, b)}</td>
@@ -572,7 +593,7 @@ function scorecard(S) {
 
 /* ---------- monthly small multiples ---------- */
 function multiples(S) {
-  const keys = ["steps", "active_min", "sleep_h", "sleep_score", "sleep_segments", "deep_min", "sleeping_hrv", "sleeping_hr"];
+  const keys = ["steps", "active_min", "workout_min", "sleep_h", "sleep_score", "sleep_segments", "deep_min", "sleeping_hrv", "sleeping_hr"];
   const meta = Object.fromEntries(D.compare.metrics.map((m) => [m.metric, m]));
   const rows = D.monthly;
   const curMonth = D.generated_at.slice(0, 7);
@@ -583,7 +604,7 @@ function multiples(S) {
     if (!meta[k]) return;
     const vals = rows.map((r) => r[k]);
     const present = vals.filter((v) => v != null);
-    if (!present.length) return;
+    if (!present.length || (k === "workout_min" && !hasWorkouts())) return;
     const ticks = niceTicks(Math.min(...present), Math.max(...present), 3);
     const lo = ticks[0], hi = ticks[ticks.length - 1];
     const bw = (W - pl - pr) / rows.length;
@@ -783,6 +804,34 @@ function actions() {
   });
 }
 
+/* ---------- workouts ---------- */
+const hasWorkouts = () => !!(D.workouts && D.workouts.types && D.workouts.types.length);
+function workouts(S) {
+  if (!hasWorkouts()) { $("#workoutPanel").hidden = true; return; }
+  const W = D.workouts, names = [S.A, S.B];
+  const tot = $("#woTotals");
+  names.forEach((n) => {
+    const t = W.by_period[n]; if (!t) return;
+    tot.appendChild(html("div", { class: "stat" },
+      `<div class="v" style="color:${S.color[n]}">${t.sessions_per_week.toFixed(1)}</div>
+       <div class="k"><b>${esc(n)}</b> workouts a week</div>
+       <div class="s">${fmtInt(Math.round(t.minutes_per_week))} min a week · ${fmtInt(t.days)} days</div>`));
+  });
+  const max = Math.max(...W.types.flatMap((t) => names.map((n) => (t.by_period[n] || {}).sessions_per_week || 0)), 0.01);
+  const box = $("#woTypes");
+  W.types.forEach((t) => {
+    const row = html("div", { class: "wo-row" }, `<div class="n">${esc(t.type)}${t.walk ? "<small>not in the totals</small>" : ""}</div>`);
+    names.forEach((n) => {
+      const v = t.by_period[n] || { sessions_per_week: 0, minutes_per_week: 0, sessions: 0 };
+      const bar = html("div", { class: "wo-bar" },
+        `<i style="width:${(v.sessions_per_week / max) * 78}%;background:${S.color[n]}"></i><span>${v.sessions_per_week.toFixed(1)}/wk</span>`);
+      bindTip(bar, `<b>${esc(t.type)}</b>, ${esc(n)}<br>${v.sessions} sessions · ${v.sessions_per_week.toFixed(1)} a week · ${Math.round(v.minutes_per_week)} min a week`);
+      row.appendChild(bar);
+    });
+    box.appendChild(row);
+  });
+}
+
 /* ---------- section nav ---------- */
 function tabs() {
   const links = [...document.querySelectorAll(".tabs a")];
@@ -814,9 +863,9 @@ if (!D) {
     // the short weekly check-in: this week against last week, no month or trip history
     $("#monthPanel").hidden = true; $("#tripsPanel").hidden = true;
     $("#actionsTitle").textContent = "Next 7 days";
-    header(S); tiles(S); clockChart(S); scorecard(S); calendar(S); sleep(S); week(S); actions();
+    header(S); tiles(S); clockChart(S); scorecard(S); calendar(S); sleep(S); week(S); workouts(S); actions();
   } else {
-    header(S); tiles(S); clockChart(S); scorecard(S); multiples(S); calendar(S); trips(); sleep(S); week(S); actions();
+    header(S); tiles(S); clockChart(S); scorecard(S); multiples(S); calendar(S); trips(); sleep(S); week(S); workouts(S); actions();
   }
   tabs();
 }
