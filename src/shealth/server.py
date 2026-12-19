@@ -52,11 +52,21 @@ def tool(fn):
 # ---------------------------------------------------------------- setup
 
 @tool
-def setup_inbox() -> dict:
-    """Pick where exports land, without asking the user for a path: a `Samsung Health` folder in the cloud
-    drive on this computer (Google Drive, OneDrive, Dropbox or iCloud Drive), created if needed, else a local
-    folder. ~/Downloads is always checked too. Returns the folder and the phone steps to tell the user."""
-    path, provider = ib.resolve(create=True)
+def setup_inbox(drive: str | None = None) -> dict:
+    """Where exports land. Call with no drive first: if the user hasn't chosen yet it creates nothing and
+    returns `options` (the cloud drives synced on this computer, plus "Downloads only"); ask the user which
+    one, then call again with drive set to their pick. The plugin then reads a `Samsung Health` folder in that
+    drive's local synced folder (no cloud account access). ~/Downloads is always checked too.
+    Call with drive later to change the choice. Returns the folder and the phone steps to tell the user."""
+    if drive:
+        path, provider = ib.choose(drive)
+    elif not ib.chosen():
+        return {"status": "choose a place", "options": ib.options(),
+                "next": "Ask the user where they will send the export from the phone: one of options. Mention that "
+                        "the plugin only uses a folder that drive's app already syncs to this computer, and never "
+                        "signs in to the drive. Then call setup_inbox with drive set to their answer."}
+    else:
+        path, provider = ib.resolve()
     found = pipeline.find_newest(path, also=(an.HOME,), downloads=True)
     out = {"inbox": str(path), "provider": provider, "cloud_drives": [n for n, _ in ib.cloud_roots()],
            "phone_steps": ib.share_hint(path, provider),
