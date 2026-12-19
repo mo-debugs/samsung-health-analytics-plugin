@@ -27,7 +27,7 @@ You need [Claude Code](https://claude.com/claude-code) and [uv](https://docs.ast
 2. Say **"Set up my Samsung Health report."** Claude asks where you'll send the export (Google Drive, OneDrive, Dropbox, iCloud Drive or just Downloads), and how often you want a video and in which theme. It asks once.
 3. On your phone: Samsung Health > Settings > **Download personal data**, then **Share** it to that folder.
 
-That's it. Each new export rebuilds the report and video in the background, using 0 tokens. See the [reference](docs/reference.md) for the autopilot, every tool and the command line.
+That's it. Each new export rebuilds the report and video in the background, using 0 tokens. See the [reference](docs/reference.md) for the autopilot, every tool and the command line. A step-by-step [setup guide](docs/setup-guide.pdf) (PDF) walks through it with screenshots.
 
 ## Privacy
 
