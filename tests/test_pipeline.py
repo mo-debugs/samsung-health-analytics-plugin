@@ -131,7 +131,15 @@ def test_pipeline(export, monkeypatch, tmp_path):
     monkeypatch.setattr(an, "HOME", tmp_path)
     assert prefs.load(an.HOME)["asked"] is False
     prefs.save("notes", ["year", "quarter"], home=an.HOME)
-    assert prefs.load(an.HOME) | {} == {"video_theme": "notes", "video_every": ["quarter", "year"], "asked": True}
+    assert prefs.load(an.HOME) == {"video_theme": "notes", "video_every": ["quarter", "year"], "with_video": True, "asked": True}
+    prefs.save(with_video=False, home=an.HOME)
+    assert prefs.load(an.HOME)["with_video"] is False and prefs.load(an.HOME)["video_theme"] == "notes"
+    prefs.save(with_video=True, home=an.HOME)
+    assert prefs.last_goals(an.HOME) == ""
+    (an.HOME / "brief.json").write_text(json.dumps({"story": {"headline": "Sleep dipped 32 minutes.",
+        "actions": [{"title": "Guard your sleep", "target": "6h 30m a night"}, {"title": "Walk after dinner"}]}}))
+    assert prefs.last_goals(an.HOME) == ("Last report: Sleep dipped 32 minutes. "
+                                         "Goals set then: Guard your sleep (6h 30m a night); Walk after dinner.")
     assert video.default_theme() == "notes" and video.default_kind() == "quarter" and prefs.remind_after_days(an.HOME) == 91
     assert video.build_payload("2025-Q1")["theme"] == "notes"
     with pytest.raises(ValueError):

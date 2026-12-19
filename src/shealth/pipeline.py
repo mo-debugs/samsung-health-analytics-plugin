@@ -147,7 +147,11 @@ def render_outputs(story: str = "keep", video: bool = False, cadence: str = "mon
     if cadence == "monthly":
         res["reports"] = render_period_reports()
     if video:
-        res["video"] = render_video(text) if cadence == "monthly" else "skipped: the video covers a full month or more"
+        from . import prefs
+        if not prefs.load(an.HOME)["with_video"]:
+            res["video"] = "skipped: the user chose report only"
+        else:
+            res["video"] = render_video(text) if cadence == "monthly" else "skipped: the video covers a full month or more"
     return res
 
 
