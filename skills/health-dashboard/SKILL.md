@@ -31,7 +31,7 @@ When the user asks for a monthly, quarterly, half-year or yearly report, or the 
 
 ## Changing the look
 
-The report is e-ink on grid paper. If the user asks for another look (warmer, darker, plain paper, bigger text, their own colors), write CSS to `~/.samsung-health/report.css` (or `$SHEALTH_HOME/report.css`), usually a `:root { ... }` block that overrides variables from the THEME block at the top of `src/shealth/templates/dashboard.html` (`--bg`, `--surface`, `--ink`, `--p1`..`--p4`, `--good`, `--bad`, `--heat0`..`--heat5`, `--paper-line`, `--radius`, `--display`, `--body`). Every report rendered after that uses it. Then re-render and republish. Do not offer theme choices unprompted.
+The report is e-ink on grid paper. If the user asks for another look (warmer, darker, plain paper, bigger text, their own colors), write CSS to `~/.samsung-health/report.css` (or `$SHEALTH_HOME/report.css`), usually a `:root { ... }` block that overrides variables from the THEME block at the top of `src/shealth/templates/dashboard.html` (`--bg`, `--surface`, `--ink`, `--p1`..`--p4`, `--good`, `--bad`, `--heat0`..`--heat5`, `--paper-line`, `--radius`, `--display`, `--body`, `--prose`). Every report rendered after that uses it. Then re-render and republish. Do not offer theme choices unprompted.
 
 ## Rules
 

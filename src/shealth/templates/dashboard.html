@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Google+Sans+Code:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Google+Sans+Code:wght@400;500;600&family=Google+Sans+Flex:wght@400;500&display=swap">
 <style>
 /* Layout: summary strip first, then the 24h clock as the hero, then the scorecard,
    month-by-month small multiples, the day calendar, sleep and plan.
@@ -43,8 +43,9 @@
   --radius: 8px;
   --shadow: 3px 3px 0 rgba(35, 38, 43, .07);
   --display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --body: "Google Sans Code", ui-monospace, "SF Mono", Menlo, monospace;
+  --body: "Google Sans Code", ui-monospace, "SF Mono", Menlo, monospace;   /* labels, tables, numbers, nav */
   --mono: "Google Sans Code", ui-monospace, "SF Mono", Menlo, monospace;
+  --prose: "Google Sans Flex", system-ui, -apple-system, "Segoe UI", sans-serif;  /* sentences; set to var(--body) for all mono */
 }
 /* night paper: used when the device is in dark mode */
 @media (prefers-color-scheme: dark) {
@@ -81,34 +82,36 @@ body {
     linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
   background-size: calc(var(--paper-cell) * 5) calc(var(--paper-cell) * 5), calc(var(--paper-cell) * 5) calc(var(--paper-cell) * 5), var(--paper-cell) var(--paper-cell), var(--paper-cell) var(--paper-cell);
   background-position: -1px -1px;
-  font: 15px/1.55 var(--body);
+  font: 14px/1.55 var(--body);
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 28px 56px;
 }
-.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 24px; }
 h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
 h1 { font-size: clamp(30px, 4.8vw, 52px); line-height: 1.06; font-weight: 600; letter-spacing: -.015em; max-width: 22ch; }
-h2 { font-size: 23px; font-weight: 600; letter-spacing: -.005em; }
+h2 { font-size: 24px; font-weight: 600; letter-spacing: -.005em; line-height: 1.15; }
 h3 { font-size: 15px; font-weight: 500; font-family: var(--body); }
 p { margin: 0; }
 .eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.lede { color: var(--ink-2); max-width: 65ch; font-size: 16px; }
+.lede { color: var(--ink-2); max-width: 60ch; font: 17px/1.5 var(--prose); }
 .num { font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--mono); }
 
 header.top { display: grid; gap: 14px; padding-block: 8px 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hair); font-size: 13px; color: var(--ink-2); }
-.chip b { color: var(--ink); font-weight: 600; }
+.chip { flex-wrap: wrap; row-gap: 2px; }
+.chip b { color: var(--ink); font-weight: 600; white-space: nowrap; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 
-.panel { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; min-width: 0; }
-.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px dashed var(--axis); }
-.panel-head p { color: var(--muted); font-size: 13px; max-width: 60ch; }
+.panel { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; min-width: 0; }
+.panel-head { display: grid; gap: 6px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px dashed var(--axis); }
+.panel-head p { color: var(--muted); font: 14px/1.45 var(--prose); max-width: 68ch; }
 
-.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.summary { display: grid; gap: 10px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .tile { background: var(--surface); border: 1px solid var(--hair); border-top: 3px solid var(--tone, var(--axis)); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; display: grid; gap: 6px; align-content: start; }
 .tile .label { color: var(--ink-2); font-size: 13px; }
 .tile .big { font: 600 38px/1 var(--display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
@@ -135,30 +138,34 @@ table.score { width: 100%; border-collapse: collapse; font-size: 14px; }
 .score td { padding: 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
 .score tr:last-child td { border-bottom: 0; }
 .score td.v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.delta { font-weight: 600; white-space: nowrap; }
+.delta.good { color: var(--good-ink); } .delta.bad { color: var(--bad-ink); } .delta.same { color: var(--muted); font-weight: 500; }
+.score tbody tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 .score .unit { color: var(--muted); font-size: 12px; display: block; }
 .score .bar { width: 180px; }
 .scroll-x { overflow-x: auto; }
 
-.multiples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.multiples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .mini { border: 1px solid var(--hair); background: var(--bg); border-radius: var(--radius); padding: 12px 12px 6px; min-width: 0; }
 .mini .t { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .mini .t h3 { font-size: 13.5px; color: var(--ink-2); }
 .mini .t .now { font: 600 15px/1 var(--body); font-variant-numeric: tabular-nums; }
 .mini .drift { font-size: 12px; color: var(--muted); }
 
-.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.two > .panel { height: 100%; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
 
-/* section nav: pinned while you scroll, each link jumps to its section */
-html { scroll-padding-top: 64px; }
+/* section nav: pinned while you scroll, each link jumps to its section, the current one is marked */
+html { scroll-padding-top: 72px; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
-.tabs { position: sticky; top: 0; z-index: 10; display: flex; gap: 4px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--hair); overflow-x: auto; scrollbar-width: none; }
-.tabs a { font: 500 13.5px/1 var(--body); color: var(--ink-2); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius); padding: 9px 12px; white-space: nowrap; }
-.tabs a:hover { color: var(--ink); background: var(--surface); }
+.tabs { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 2px; padding: 10px 0; overflow-x: auto; scrollbar-width: none;
+  background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg), 0 1px 0 100vmax var(--hair); clip-path: inset(0 -100vmax -1px); }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs a { font: 500 13px/1 var(--body); color: var(--muted); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius); padding: 9px 12px; white-space: nowrap; transition: color .15s, background-color .15s; }
+.tabs a:hover { color: var(--ink); }
 .tabs a[aria-current="true"] { color: var(--ink); background: var(--surface); border-color: var(--hair); box-shadow: var(--shadow); font-weight: 600; }
 .tabs a:focus-visible { outline: 2px solid var(--p1); outline-offset: 2px; }
 .tabs a[hidden] { display: none; }
-.tabpage { display: grid; gap: 20px; }
+
 /* the step clock in a half-width card: clock on top, notes underneath */
 .two .hero { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .two .clock-wrap { max-width: 380px; }
@@ -172,7 +179,7 @@ html { scroll-padding-top: 64px; }
 .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .action { border: 1px solid var(--hair); border-left: 3px solid var(--p1); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; align-content: start; background: var(--bg); }
 .action h3 { font: 600 19px/1.25 var(--display); }
-.action p { color: var(--ink-2); font-size: 14px; }
+.action p { color: var(--ink-2); font: 14.5px/1.5 var(--prose); }
 .action .target { font: 500 12.5px/1.4 var(--mono); color: var(--ink); border-top: 1px dashed var(--axis); padding-top: 8px; }
 .tag { font: 500 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 
@@ -207,7 +214,9 @@ svg text { font-family: var(--body); }
   .tile .big { font-size: 28px; }
   .score .bar { width: 110px; }
   .panel { padding: 16px; }
-  .tabs a { padding: 8px 9px; font-size: 13px; }
+  .tabs a { padding: 8px 10px; }
+  .tabs { mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .panel-head p { font-size: 13.5px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .draw { animation: rise .7s ease-out both; }
@@ -223,89 +232,88 @@ svg text { font-family: var(--body); }
     <div class="chips" id="periodChips"></div>
   </header>
 
-  <section class="tiles" id="tiles" aria-label="Biggest differences"></section>
+  <section class="summary" aria-labelledby="sumTitle">
+    <div class="eyebrow" id="sumTitle">The biggest changes</div>
+    <div class="tiles" id="tiles"></div>
+  </section>
 
   <nav class="tabs" aria-label="Jump to a section">
-    <a href="#top" aria-current="true">Overview</a>
-    <a href="#clockPanel">When you move</a>
-    <a href="#scorePanel">Side by side</a>
+    <a href="#top" aria-current="true">Summary</a>
+    <a href="#compare">Compare</a>
     <a href="#actionsPanel">Plan</a>
-    <a href="#monthPanel">Month by month</a>
-    <a href="#sleepPanel">Night &amp; week</a>
-    <a href="#calPanel">Every day</a>
+    <a href="#monthPanel">Trends</a>
+    <a href="#sleepPanel">Sleep &amp; week</a>
+    <a href="#calPanel">Calendar</a>
     <a href="#tripsPanel">Trips</a>
   </nav>
 
-  <div class="tabpage">
-    <div class="two">
-      <section class="panel" id="clockPanel">
-        <div class="panel-head">
-          <h2>When you move</h2>
-          <p>Average steps in each hour of the day, home days only. Midnight is at the top; the further out the line, the more you walked.</p>
-        </div>
-        <div class="hero">
-          <div class="clock-wrap"><svg id="clock" viewBox="0 0 400 400" role="img" aria-label="24 hour step clock per period"></svg></div>
-          <div class="clock-notes" id="clockNotes"></div>
-        </div>
-        <details><summary>Show as table</summary><div class="scroll-x" id="clockTable"></div></details>
-      </section>
-      <section class="panel" id="scorePanel">
-        <div class="panel-head">
-          <h2 id="scoreTitle">Side by side</h2>
-          <p>Daily averages on home days. Effect size (Cohen's d) decides the label: below 0.2 counts as the same.</p>
-        </div>
-        <div class="scroll-x"><table class="score" id="score"></table></div>
-      </section>
+  <div class="two" id="compare">
+    <section class="panel" id="clockPanel">
+      <div class="panel-head">
+        <h2>When you move</h2>
+        <p>Average steps in each hour on home days. Midnight is at the top; further out means more steps.</p>
+      </div>
+      <div class="hero">
+        <div class="clock-wrap"><svg id="clock" viewBox="0 0 400 400" role="img" aria-label="24 hour step clock per period"></svg></div>
+        <div class="clock-notes" id="clockNotes"></div>
+      </div>
+      <details><summary>Show as table</summary><div class="scroll-x" id="clockTable"></div></details>
+    </section>
+    <section class="panel" id="scorePanel">
+      <div class="panel-head">
+        <h2 id="scoreTitle">Side by side</h2>
+        <p>Daily averages on home days. A change counts only when it is bigger than day-to-day noise (effect size d ≥ 0.2).</p>
+      </div>
+      <div class="scroll-x"><table class="score" id="score"></table></div>
+    </section>
+  </div>
+
+  <section class="panel" id="actionsPanel">
+    <div class="panel-head">
+      <h2 id="actionsTitle">Next 30 days</h2>
+      <p>Three things to try, each with a target the next report checks. Wellness patterns, not medical advice.</p>
     </div>
-    <section class="panel" id="actionsPanel">
-      <div class="panel-head">
-        <h2 id="actionsTitle">Next 30 days</h2>
-        <p>Written by Claude from the numbers above. Wellness patterns, not medical advice.</p>
-      </div>
-      <div class="actions" id="actions"></div>
+    <div class="actions" id="actions"></div>
+  </section>
+
+  <section class="panel" id="monthPanel">
+    <div class="panel-head">
+      <h2>Month by month</h2>
+      <p>Your whole history, one point per month. Tinted months belong to the compared periods; the last point is the month so far.</p>
+    </div>
+    <div class="multiples" id="multiples"></div>
+    <div class="legend" id="monthLegend" style="margin-top:14px"></div>
+  </section>
+
+  <div class="two" id="sleepPanel">
+    <section class="panel">
+      <div class="panel-head"><h2>The night</h2><p>Average bedtime to wake time, and how often a night was split into more than one sleep.</p></div>
+      <div id="sleep"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>The week</h2><p>Average steps per weekday on home days.</p></div>
+      <svg id="week" viewBox="0 0 440 230" role="img" aria-label="Steps per weekday per period"></svg>
+      <div class="legend" id="weekLegend" style="margin-top:10px"></div>
     </section>
   </div>
 
-  <div class="tabpage">
-    <section class="panel" id="monthPanel">
-      <div class="panel-head">
-        <h2>Month by month</h2>
-        <p>The trend Samsung Health does not show you. Background tint marks which period the month belongs to; the last point is the month so far.</p>
-      </div>
-      <div class="multiples" id="multiples"></div>
-      <div class="legend" id="monthLegend" style="margin-top:12px"></div>
-    </section>
-    <section class="two" id="sleepPanel">
-      <div class="panel">
-        <div class="panel-head"><h2>The night</h2><p>Average bedtime to wake time, and how often the night was split into more than one sleep.</p></div>
-        <div id="sleep"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-head"><h2>The week</h2><p>Average steps per weekday, home days only.</p></div>
-        <svg id="week" viewBox="0 0 440 230" role="img" aria-label="Steps per weekday per period"></svg>
-        <div class="legend" id="weekLegend" style="margin-top:10px"></div>
-      </div>
-    </section>
-  </div>
+  <section class="panel" id="calPanel">
+    <div class="panel-head">
+      <h2>Every day</h2>
+      <p>Daily steps, newest on the right. Dotted days were spent travelling and are left out of the comparison.</p>
+    </div>
+    <div class="scroll-x" id="calWrap"><svg id="cal" role="img" aria-label="Daily steps calendar"></svg></div>
+    <div class="legend" id="calLegend" style="margin-top:14px"></div>
+  </section>
 
-  <div class="tabpage">
-    <section class="panel" id="calPanel">
-      <div class="panel-head">
-        <h2>Every day</h2>
-        <p>Daily steps. Dots mark travel days, detected from your phone's timezone and left out of the comparisons. The strip shows the period each week belongs to.</p>
-      </div>
-      <div class="scroll-x" id="calWrap"><svg id="cal" role="img" aria-label="Daily steps calendar"></svg></div>
-      <div class="legend" id="calLegend" style="margin-top:12px"></div>
-    </section>
-    <section class="panel" id="tripsPanel">
-      <div class="panel-head">
-        <h2 id="tripsTitle">Trips</h2>
-        <p>Found automatically: no check-ins, no location data, just the timezone your phone reported. Each trip is compared with the 30 home days before it.</p>
-      </div>
-      <div class="tiles" id="travelEffect" style="margin-bottom:16px"></div>
-      <div class="scroll-x"><table class="score" id="trips"></table></div>
-    </section>
-  </div>
+  <section class="panel" id="tripsPanel">
+    <div class="panel-head">
+      <h2 id="tripsTitle">Trips</h2>
+      <p>Found from your phone's timezone, with no location data. Each trip is compared with the 30 home days before it.</p>
+    </div>
+    <div class="tiles" id="travelEffect" style="margin-bottom:18px"></div>
+    <div class="scroll-x"><table class="score" id="trips"></table></div>
+  </section>
 
   <footer>
     <span id="generated"></span>
@@ -538,10 +546,11 @@ function scorecard(S) {
   const tb = html("tbody");
   D.compare.metrics.forEach((m) => {
     const a = m[S.A].mean, b = m[S.B].mean, st = statusOf(m);
+    if (a == null && b == null) return;  // not tracked on this watch: leave the row out
     const tr = html("tr", {},
       `<td>${esc(m.label)}<span class="unit">${esc(m.unit)}</span></td>
        <td class="v">${fmt(m.metric, a)}</td><td class="v">${fmt(m.metric, b)}</td>
-       <td class="v">${deltaText(m)} ${st ? `<span class="status ${st.cls}">${st.icon} ${st.text}</span>` : ""}</td>
+       <td class="v">${st ? `<span class="delta ${st.cls}" title="${st.text}">${st.cls === "same" ? "≈" : st.icon} ${deltaText(m)}</span>` : deltaText(m)}</td>
        <td class="bar"></td>`);
     // dumbbell: both values on one scale
     const s = svg("svg", { viewBox: "0 0 180 24" });
