@@ -34,7 +34,7 @@ DURATION_S = 20
 VIDEO_METRICS = ["steps", "active_min", "workout_min", "distance_km", "sleep_h", "sleep_score", "deep_min",
                  "sleep_segments", "bedtime_h", "wake_h", "sleeping_hr", "sleeping_hrv", "vitality"]
 STORY_KEYS = ("headline", "subtitle", "captions", "actions", "trip_labels")
-SCENES = ("intro", "steps", "sleep", "heart", "actions", "outro")
+SCENES = ("intro", "steps", "workouts", "sleep", "heart", "actions", "outro")
 # Looks for the video. Each has its own world, icons, words and non-music sound effects.
 THEMES = {
     "retro": "16-bit handheld RPG: pixel world, quests, chiptune-style blips (no tunes)",
@@ -180,6 +180,9 @@ def build_payload(month: str | None = None, story: dict | None = None, theme: st
     ranked = [m for m in cmp["metrics"] if m["effect_size_d"] is not None and m["better"] != "neutral"]
     ranked.sort(key=lambda m: abs(m["effect_size_d"]), reverse=True)
 
+    workouts = an.workout_summary(periods)
+    scenes = [s for s in SCENES if s != "workouts" or workouts]  # no workouts recorded: no workouts scene
+
     story = {k: v for k, v in (story or {}).items() if k in STORY_KEYS and v}
     if "captions" in story:
         story["captions"] = {k: v for k, v in story["captions"].items() if k in SCENES and v}
@@ -198,7 +201,8 @@ def build_payload(month: str | None = None, story: dict | None = None, theme: st
         "trips": trips,
         "biggest_changes": [{"metric": m["metric"], "label": m["label"], "delta_pct": m["delta_pct"],
                              "effect_size_d": m["effect_size_d"], "verdict": m["verdict"]} for m in ranked[:5]],
-        "scenes": list(SCENES),
+        "workouts": workouts,
+        "scenes": scenes,
         **story,
     }
 
@@ -232,6 +236,15 @@ def auto_story(payload: dict) -> dict:
             cap["steps"] = f"Steps held steady at {_approx(st[b]['mean'])} a day."
         if payload.get("best_day"):
             cap["steps"] += f" Best day: {payload['best_day']['steps']:,}."
+    wo = (payload.get("workouts") or {}).get("by_period", {})
+    if wo:
+        wa, wb = wo.get(a, {}).get("sessions_per_week", 0), wo.get(b, {}).get("sessions_per_week", 0)
+        if abs(wb - wa) >= 0.5:
+            word = "up" if wb > wa else "down"
+            cap["workouts"] = f"Workouts {word}: {wb:.1f} a week, from {wa:.1f}."
+            heads.append((min(abs(wb - wa), 3) / 2, f"Workouts {word} to {wb:.1f} a week"))
+        else:
+            cap["workouts"] = f"Workouts held at {wb:.1f} a week."
     sl = m.get("sleep_h")
     if sl and sl[b]["mean"] is not None:
         mins = round(sl["delta"] * 60) if sl["delta"] is not None else 0
@@ -253,6 +266,12 @@ def auto_story(payload: dict) -> dict:
             acts.append({"title": "Win back your steps", "target": f"{round(st[a]['mean']):,} a day (now {round(st[b]['mean']):,})"})
         else:
             acts.append({"title": "Keep your steps up", "target": f"{round(st[b]['mean']):,}+ a day"})
+    if wo and len(acts) < 3:
+        wa, wb = wo.get(a, {}).get("sessions_per_week", 0), wo.get(b, {}).get("sessions_per_week", 0)
+        if wb < wa - 0.5:
+            acts.append({"title": "Win back your workouts", "target": f"{wa:.0f} a week (now {wb:.1f})"})
+        elif wb >= 1:
+            acts.append({"title": "Keep training", "target": f"{max(1, round(wb))}+ workouts a week"})
     if sl and sl[b]["mean"] is not None:
         hm = lambda h: f"{int(round(h * 60)) // 60}h {int(round(h * 60)) % 60:02d}m"
         if moved(sl) and sl["delta"] < 0:
