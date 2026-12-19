@@ -62,7 +62,7 @@ def setup_inbox(drive: str | None = None) -> dict:
         path, provider = ib.choose(drive)
     elif not ib.chosen():
         return {"status": "choose a place", "options": ib.options(),
-                "next": "Ask the user where they will send the export from the phone: one of options. Mention that "
+                "next": "Ask the user where they will send the export from the phone, with AskUserQuestion (one option per entry in options) where available. Mention that "
                         "the plugin only uses a folder that drive's app already syncs to this computer, and never "
                         "signs in to the drive. Then call setup_inbox with drive set to their answer."}
     else:
@@ -117,13 +117,13 @@ def ingest_export(path: str = "", accept_old: bool = False) -> dict:
         return {"status": "not loaded: old export", **fresh, "phone_steps": ib.share_hint(inbox, provider),
                 "next": f"Do not analyse yet. Tell the user this export is from {fresh['exported_on']} "
                         f"({fresh['age_days']} days ago), so the last {fresh['age_days']} days are missing. Recommend a "
-                        "fresh export (phone_steps). Only if the user says the old data is fine, call ingest_export "
+                        "fresh export (phone_steps), asking with AskUserQuestion: 'Export a fresh one' or 'Use this export anyway'. Only if they pick the second, call ingest_export "
                         "again with accept_old=true."}
     result = ingest(src, an.DB_PATH)
     t = an.trips()
     return {**result, "export_freshness": fresh, "trips_detected": len(t["trips"]), "away_days": t["away_days"],
             "periods": [p["name"] for p in an.load_periods()],
-            "next": "Ask the user what they want to compare (two periods, e.g. before/after a move or a new job). "
+            "next": "Follow the health-setup skill: ask with AskUserQuestion how often they want a video, which theme, and what to compare (two periods, e.g. before/after a move or a new job). "
                     "Without periods.toml the default is the last 90 days vs the 90 days before."}
 
 

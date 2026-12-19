@@ -15,7 +15,7 @@ When the user asks for a monthly, quarterly, half-year or yearly report, or the 
 
 1. Call `overview`. If there is no data, follow the `health-setup` skill first.
 2. Call `story_brief` (about 1 KB). Call `dashboard_payload` only if you need something the brief lacks, such as `hourly` for clock callouts or trip dates for `trip_labels`.
-3. Before writing, ask the user about anything you cannot know from data, in one short message. Typical questions:
+3. Before writing, ask the user about anything you cannot know from data. In Claude Code use `AskUserQuestion` (pickable options, up to 4 questions in one call; e.g. for a trip, offer the likely places for its timezone and let them type another under Other). Typical questions:
    - A spike at an unusual hour in `hourly` (for example 04:00 or 22:00): what is it?
    - Trips in `trips.trips`: where were they? You only know the UTC offset.
    - Are the compared periods right? If not, call `set_periods`.
