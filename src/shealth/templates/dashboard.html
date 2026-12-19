@@ -2,69 +2,95 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: a two-city ledger. Summary strip first, then the 24h clock as the hero,
-   then the scorecard, month-by-month small multiples, the day calendar, sleep and plan. */
+/* Layout: summary strip first, then the 24h clock as the hero, then the scorecard,
+   month-by-month small multiples, the day calendar, sleep and plan.
+   Look: e-ink on grid paper. Calm paper, crisp ink, a few soft colors.
+
+   ============================ THEME: edit freely ============================
+   Every color, font and the paper grid of the report comes from this block.
+   To restyle every report you make from now on, put your own values in
+   ~/.samsung-health/report.css (any of the variables below, inside :root { }),
+   or just ask Claude to "make my report warmer / darker / bigger text".
+   That file is added after this block, so it wins, and survives updates. */
 :root {
-  --bg: #f3f5f7;
-  --surface: #fcfcfd;
-  --ink: #0e1116;
-  --ink-2: #4a5160;
-  --muted: #7d838e;
-  --grid: #e2e5ea;
-  --axis: #c4c9d1;
-  --hair: rgba(14, 17, 22, .10);
-  --p1: #2a78d6;
-  --p2: #eb6834;
-  --p3: #1baf7a;
-  --p4: #eda100;
-  --other: #a9aeb7;
-  --good: #0ca30c;
-  --good-ink: #006300;
-  --bad: #d03b3b;
-  --bad-ink: #b22c2c;
-  --heat0: #e6e9ed;
-  --heat1: #c9eedd;
-  --heat2: #8fdcb9;
-  --heat3: #45c18f;
-  --heat4: #1a9e6f;
-  --heat5: #0d6e4c;
-  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
-  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  /* paper and ink */
+  --bg: #f3f0e7;            /* the paper */
+  --surface: #fbf9f3;       /* cards */
+  --ink: #23262b;           /* main text */
+  --ink-2: #4f525a;         /* secondary text */
+  --muted: #86837a;         /* captions */
+  --grid: #e3ded1;          /* chart gridlines, table rules */
+  --axis: #c8c1b0;
+  --hair: rgba(35, 38, 43, .16);   /* card borders */
+  /* the grid paper behind everything (set --paper-line to transparent for plain paper) */
+  --paper-cell: 22px;
+  --paper-line: rgba(63, 110, 154, .075);
+  --paper-line-major: rgba(63, 110, 154, .13);
+  /* one color per period: newest first is --p1 */
+  --p1: #3f6e9a;            /* slate blue */
+  --p2: #c2693f;            /* terracotta */
+  --p3: #5d8f6a;            /* sage */
+  --p4: #c39a3b;            /* ochre */
+  --other: #b3ad9f;
+  /* better / worse */
+  --good: #5b9467; --good-ink: #3d6e48;
+  --bad: #bf5a4b;  --bad-ink: #9c4236;
+  /* the day calendar, fewer to more steps */
+  --heat0: #ebe6d9; --heat1: #d6e3cf; --heat2: #b2d0ab; --heat3: #86b285; --heat4: #5c9064; --heat5: #3d6c49;
+  /* shape and type */
+  --radius: 8px;
+  --shadow: 3px 3px 0 rgba(35, 38, 43, .07);
+  --display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
+/* night paper: used when the device is in dark mode */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0b0d10; --surface: #14171c; --ink: #eef0f3; --ink-2: #b9bfc9; --muted: #8a909a;
-    --grid: #242930; --axis: #39404a; --hair: rgba(255, 255, 255, .10);
-    --p1: #3987e5; --p2: #d95926; --p3: #199e70; --p4: #c98500; --other: #5d636d;
-    --good: #0ca30c; --good-ink: #3bc43b; --bad: #d03b3b; --bad-ink: #ef6b6b;
-    --heat0: #1d2228; --heat1: #123a2b; --heat2: #146046; --heat3: #198a60; --heat4: #2fb884; --heat5: #6fe3b4;
+    --bg: #1b1c1e; --surface: #232427; --ink: #ebe7dc; --ink-2: #c3bfb4; --muted: #8f8b82;
+    --grid: #33343a; --axis: #4a4b52; --hair: rgba(235, 231, 220, .14);
+    --paper-line: rgba(235, 231, 220, .035); --paper-line-major: rgba(235, 231, 220, .07);
+    --p1: #7ea6cc; --p2: #db8a62; --p3: #86b893; --p4: #d6b264; --other: #6a6760;
+    --good: #86b893; --good-ink: #9fcaa9; --bad: #db7a6a; --bad-ink: #ea9a8c;
+    --heat0: #2b2c30; --heat1: #2f4334; --heat2: #3d5f45; --heat3: #4f7f59; --heat4: #6fa47a; --heat5: #a1cfa8;
+    --shadow: none;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0b0d10; --surface: #14171c; --ink: #eef0f3; --ink-2: #b9bfc9; --muted: #8a909a;
-  --grid: #242930; --axis: #39404a; --hair: rgba(255, 255, 255, .10);
-  --p1: #3987e5; --p2: #d95926; --p3: #199e70; --p4: #c98500; --other: #5d636d;
-  --good: #0ca30c; --good-ink: #3bc43b; --bad: #d03b3b; --bad-ink: #ef6b6b;
-  --heat0: #1d2228; --heat1: #123a2b; --heat2: #146046; --heat3: #198a60; --heat4: #2fb884; --heat5: #6fe3b4;
+  --bg: #1b1c1e; --surface: #232427; --ink: #ebe7dc; --ink-2: #c3bfb4; --muted: #8f8b82;
+  --grid: #33343a; --axis: #4a4b52; --hair: rgba(235, 231, 220, .14);
+  --paper-line: rgba(235, 231, 220, .035); --paper-line-major: rgba(235, 231, 220, .07);
+  --p1: #7ea6cc; --p2: #db8a62; --p3: #86b893; --p4: #d6b264; --other: #6a6760;
+  --good: #86b893; --good-ink: #9fcaa9; --bad: #db7a6a; --bad-ink: #ea9a8c;
+  --heat0: #2b2c30; --heat1: #2f4334; --heat2: #3d5f45; --heat3: #4f7f59; --heat4: #6fa47a; --heat5: #a1cfa8;
+  --shadow: none;
   color-scheme: dark;
 }
+/* ========================== end of THEME block ========================== */
 
 * { box-sizing: border-box; }
 body {
-  background: var(--bg); color: var(--ink);
-  font: 15px/1.5 var(--body);
+  background-color: var(--bg); color: var(--ink);
+  background-image:
+    linear-gradient(var(--paper-line-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--paper-line-major) 1px, transparent 1px),
+    linear-gradient(var(--paper-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
+  background-size: calc(var(--paper-cell) * 5) calc(var(--paper-cell) * 5), calc(var(--paper-cell) * 5) calc(var(--paper-cell) * 5), var(--paper-cell) var(--paper-cell), var(--paper-cell) var(--paper-cell);
+  background-position: -1px -1px;
+  font: 15px/1.55 var(--body);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 28px 56px;
 }
 .wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
 h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
-h1 { font-size: clamp(28px, 4.6vw, 50px); line-height: 1.05; font-weight: 700; letter-spacing: -.02em; max-width: 22ch; }
-h2 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+h1 { font-size: clamp(30px, 4.8vw, 52px); line-height: 1.06; font-weight: 600; letter-spacing: -.015em; max-width: 22ch; }
+h2 { font-size: 23px; font-weight: 600; letter-spacing: -.005em; }
 h3 { font-size: 15px; font-weight: 500; font-family: var(--body); }
 p { margin: 0; }
 .eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -74,30 +100,30 @@ p { margin: 0; }
 
 header.top { display: grid; gap: 14px; padding-block: 8px 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--hair); font-size: 13px; color: var(--ink-2); }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hair); font-size: 13px; color: var(--ink-2); }
 .chip b { color: var(--ink); font-weight: 600; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 
-.panel { background: var(--surface); border: 1px solid var(--hair); border-radius: 14px; padding: 20px; min-width: 0; }
-.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; margin-bottom: 14px; }
+.panel { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px dashed var(--axis); }
 .panel-head p { color: var(--muted); font-size: 13px; max-width: 60ch; }
 
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.tile { background: var(--surface); border: 1px solid var(--hair); border-radius: 14px; padding: 16px; display: grid; gap: 6px; align-content: start; }
+.tile { background: var(--surface); border: 1px solid var(--hair); border-top: 3px solid var(--tone, var(--axis)); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; display: grid; gap: 6px; align-content: start; }
 .tile .label { color: var(--ink-2); font-size: 13px; }
-.tile .big { font: 700 34px/1 var(--display); letter-spacing: -.02em; }
+.tile .big { font: 600 38px/1 var(--display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .tile .from { color: var(--muted); font-size: 12.5px; }
 
-.status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; width: fit-content; }
-.status.good { color: var(--good-ink); }
-.status.bad { color: var(--bad-ink); }
+.status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; width: fit-content; }
+.status.good { color: var(--good-ink); background: color-mix(in srgb, var(--good) 10%, transparent); }
+.status.bad { color: var(--bad-ink); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 .status.same { color: var(--muted); }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: center; }
 .clock-wrap { max-width: 460px; width: 100%; margin: 0 auto; }
 .clock-notes { display: grid; gap: 14px; }
 .clock-notes .stat { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: baseline; }
-.clock-notes .stat .v { font: 700 26px/1.1 var(--display); grid-row: span 2; min-width: 4.2ch; }
+.clock-notes .stat .v { font: 600 28px/1.1 var(--display); grid-row: span 2; min-width: 4.2ch; }
 .clock-notes .stat .k { color: var(--ink-2); font-size: 14px; }
 .clock-notes .stat .s { color: var(--muted); font-size: 12.5px; }
 
@@ -114,7 +140,7 @@ table.score { width: 100%; border-collapse: collapse; font-size: 14px; }
 .scroll-x { overflow-x: auto; }
 
 .multiples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.mini { border: 1px solid var(--hair); border-radius: 12px; padding: 12px 12px 6px; min-width: 0; }
+.mini { border: 1px solid var(--hair); background: var(--bg); border-radius: var(--radius); padding: 12px 12px 6px; min-width: 0; }
 .mini .t { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .mini .t h3 { font-size: 13.5px; color: var(--ink-2); }
 .mini .t .now { font: 600 15px/1 var(--body); font-variant-numeric: tabular-nums; }
@@ -127,10 +153,10 @@ table.score { width: 100%; border-collapse: collapse; font-size: 14px; }
 .sleep-stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
 .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.action { border: 1px solid var(--hair); border-radius: 12px; padding: 16px; display: grid; gap: 8px; align-content: start; background: var(--bg); }
-.action h3 { font: 700 17px/1.25 var(--display); }
+.action { border: 1px solid var(--hair); border-left: 3px solid var(--p1); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; align-content: start; background: var(--bg); }
+.action h3 { font: 600 19px/1.25 var(--display); }
 .action p { color: var(--ink-2); font-size: 14px; }
-.action .target { font: 500 12.5px/1.4 var(--mono); color: var(--ink); border-top: 1px solid var(--grid); padding-top: 8px; }
+.action .target { font: 500 12.5px/1.4 var(--mono); color: var(--ink); border-top: 1px dashed var(--axis); padding-top: 8px; }
 .tag { font: 500 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 
 details { font-size: 13px; color: var(--ink-2); margin-top: 10px; }
@@ -147,7 +173,7 @@ svg text { font-family: var(--body); }
 .hit { fill: transparent; cursor: crosshair; }
 .hit:hover { fill: var(--ink); fill-opacity: .04; }
 
-#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; max-width: 260px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; max-width: 260px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 #tip b { font-weight: 600; }
 #tip .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 
@@ -378,7 +404,7 @@ function tiles(S) {
   top.forEach((t) => {
     const m = byKey[t.metric];
     const st = statusOf(m);
-    wrap.appendChild(html("div", { class: "tile" },
+    wrap.appendChild(html("div", { class: "tile", style: st ? `--tone: var(--${st.cls === "same" ? "axis" : st.cls})` : "" },
       `<div class="label">${esc(m.label)}</div>
        <div class="big num">${deltaText(m)}</div>
        ${st ? `<span class="status ${st.cls}">${st.icon} ${st.text}</span>` : ""}
@@ -421,7 +447,7 @@ function clockChart(S) {
       const val = v[h0] * (1 - f) + v[h1] * f;
       pts.push(pt(hf, val));
     }
-    svg("path", { d: "M" + pts.map((p) => p.map((x) => x.toFixed(1)).join(",")).join("L") + "Z", fill: S.color[n], "fill-opacity": 0.12, stroke: S.color[n], "stroke-width": 2, "stroke-linejoin": "round" }, layer);
+    svg("path", { d: "M" + pts.map((p) => p.map((x) => x.toFixed(1)).join(",")).join("L") + "Z", fill: S.color[n], "fill-opacity": 0.08, stroke: S.color[n], "stroke-width": 2, "stroke-linejoin": "round" }, layer);
   });
   // peak markers
   names.forEach((n) => {
@@ -661,8 +687,8 @@ function sleep(S) {
     const wake = t.wake < 12 ? t.wake + 24 : t.wake;
     svg("rect", { x: X(t.bed), y: 8, width: X(wake) - X(t.bed), height: 16, rx: 8, fill: S.color[n] }, s);
     [20, 24, 28, 32, 36].forEach((h) => svg("text", { x: X(h), y: 40, "text-anchor": h === 20 ? "start" : h === 36 ? "end" : "middle", class: "ax" }, s).textContent = clock(h));
-    svg("text", { x: X(t.bed) + 8, y: 20, fill: "#fff", "font-size": 11, "font-weight": 600 }, s).textContent = t.bedtime;
-    svg("text", { x: X(wake) - 8, y: 20, fill: "#fff", "font-size": 11, "font-weight": 600, "text-anchor": "end" }, s).textContent = t.wake_time;
+    svg("text", { x: X(t.bed) + 8, y: 20, fill: "var(--surface)", "font-size": 11, "font-weight": 600 }, s).textContent = t.bedtime;
+    svg("text", { x: X(wake) - 8, y: 20, fill: "var(--surface)", "font-size": 11, "font-weight": 600, "text-anchor": "end" }, s).textContent = t.wake_time;
     row.appendChild(s);
     row.appendChild(html("div", { class: "sleep-stats" },
       `<span>Asleep <b>${hm(t.sleep_h)}</b></span>

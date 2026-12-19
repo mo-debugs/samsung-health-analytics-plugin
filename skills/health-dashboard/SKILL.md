@@ -29,6 +29,10 @@ When the user asks for a monthly, quarterly, half-year or yearly report, or the 
 5. Call `render_dashboard` with the story. In Claude Code, publish the returned path with the Artifact tool; on later refreshes publish the same path again so the link stays the same. Where local files are not readable, pass `return_html=true` and create an HTML artifact from the returned `html`.
 6. Reply with the link and the 3 biggest changes since last month (`last_month_vs_prior_3` in the brief).
 
+## Changing the look
+
+The report is e-ink on grid paper. If the user asks for another look (warmer, darker, plain paper, bigger text, their own colors), write CSS to `~/.samsung-health/report.css` (or `$SHEALTH_HOME/report.css`), usually a `:root { ... }` block that overrides variables from the THEME block at the top of `src/shealth/templates/dashboard.html` (`--bg`, `--surface`, `--ink`, `--p1`..`--p4`, `--good`, `--bad`, `--heat0`..`--heat5`, `--paper-line`, `--radius`, `--display`, `--body`). Every report rendered after that uses it. Then re-render and republish. Do not offer theme choices unprompted.
+
 ## Rules
 
 - Every number you write comes from a tool result. If you need one that is not in the payload, use `run_sql`.

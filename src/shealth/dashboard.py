@@ -90,9 +90,22 @@ def render(payload: dict, out: Path = OUT) -> Path:
     blob = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
     names = [p["name"] for p in payload["periods"]][:2]
     title = " vs ".join(names) if len(names) == 2 else "Health Trends"
+    page = template.replace("__TITLE__", html.escape(title)).replace(PLACEHOLDER, blob)
+    own = user_css()
+    if own:
+        page = page.replace("</style>", f"/* your theme (report.css) */\n{own}\n</style>", 1)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(template.replace("__TITLE__", html.escape(title)).replace(PLACEHOLDER, blob))
+    out.write_text(page)
     return out
+
+
+def user_css() -> str:
+    """The user's own look for every report: CSS in $SHEALTH_HOME/report.css, added after the
+    template's THEME block so it wins (usually just :root { --bg: ...; --p1: ...; })."""
+    try:
+        return (an.HOME / "report.css").read_text().replace("</", "<\\/")
+    except OSError:
+        return ""
 
 
 def main(argv: list[str] | None = None) -> None:
