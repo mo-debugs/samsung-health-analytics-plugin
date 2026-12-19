@@ -5,6 +5,15 @@ description: Load a Samsung Health export into the local database and choose wha
 
 # Health setup
 
+## Keep it easy
+
+This is the user's first impression, so setup should feel like three taps, not a form:
+
+- Short, plain sentences. No file paths, tool names, database or JSON talk unless the user asks.
+- Lead with the default. Every question has a recommended option, so pressing Enter always works.
+- At most two rounds of questions: where the export comes from, then (in one picker) video frequency, theme and comparison. Don't ask anything the data or a default already answers.
+- Between steps, one line on what happened ("Loaded 18 months of data, 10 trips found."), then the next step. End with the report, not a summary of settings.
+
 ## How to ask
 
 Every question in this skill has fixed choices. In Claude Code, ask with the `AskUserQuestion` tool so the user picks with the arrow keys instead of typing: up to 4 questions per call, 2 to 4 options each, a short `label` (1 to 5 words) and a one-line `description`, the recommended option first with "(Recommended)" in its label. The user can always type something else under "Other". Ask related questions in one call. Where that tool isn't available, ask the same choices as a short numbered list.
@@ -21,7 +30,7 @@ If `export_waiting` is set, or once the user says they have exported, call `inge
 
 Later exports load themselves: the plugin's start-of-session check and `refresh_from_inbox` pick up anything new in the same folder.
 
-Report back in two or three lines: date range, days of data, and how many trips were detected.
+Report back in one line: how much data (in months) and how many trips were found.
 
 ## Ask once: video theme and how often
 
