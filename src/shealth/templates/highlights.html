@@ -4,117 +4,189 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
-<meta name="claude:search" content="A half-minute animated recap of a month of Samsung Health data against the month before, styled like a 16-bit handheld role-playing game. Pixel landscapes, dialogue boxes and stat bars show steps, sleep, overnight heart rate and HRV, and three quests for next month. Silent, with no voice or music. Also called a monthly wrap-up, retro health recap or highlights reel.">
+<meta name="claude:search" content="A half-minute animated recap of a month of Samsung Health data against the month before, in one of five looks: a 16-bit handheld game, a space mission control, a stadium scoreboard, a breaking-news broadcast or a hand-drawn field notebook. Stat panels show steps, sleep, overnight heart rate and HRV, and three goals for next month, with sound effects and no music. Also called a monthly wrap-up or health highlights reel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Orbitron:wght@500;800&family=Share+Tech+Mono&family=Bebas+Neue&family=Barlow+Condensed:wght@500;700&family=Archivo+Black&family=Archivo:wght@500;700&family=Caveat:wght@600;700&family=Patrick+Hand&display=block">
 <style>
-/* A 1080x1920 stage that plays like a video, drawn like a 16-bit handheld RPG.
-   Every frame is a pure function of time, seek(t): no CSS transitions or animations,
-   so the MP4 export and the browser show the same frames. */
-:root {
-  --ink: #1a1c2c; --paper: #f4f4e8; --shade: #c2c3c7;
-  --sky: #41a6f6; --grass: #38b764;
-  --prev: #8b9bb4; --cur: #38b764; --good: #2a9d56; --bad: #e43b44;
-  --px: "Press Start 2P", ui-monospace, monospace;
-  --vt: "VT323", ui-monospace, monospace;
-}
+/* A 1080x1920 stage that plays like a video. Every frame is a pure function of time, seek(t):
+   no CSS transitions or animations, so the MP4 export and the browser show the same frames.
+   One layout, five themes: the theme class on <html> restyles it, and THEMES (script) paints
+   the background, the icons and the words. */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-body { display: grid; place-items: center; font-family: var(--vt); color: var(--ink); }
-#stage { width: 1080px; height: 1920px; position: relative; overflow: hidden; background: var(--sky); transform-origin: center; flex: none; }
-#world { position: absolute; inset: 0; width: 1080px; height: 1920px; image-rendering: pixelated; }
-#hud { position: absolute; left: 60px; right: 60px; top: 60px; display: flex; justify-content: space-between; font: 30px/1 var(--px); color: #fff; text-shadow: 4px 4px 0 var(--ink); }
+body { display: grid; place-items: center; }
+#stage { width: 1080px; height: 1920px; position: absolute; left: 50%; top: 50%; overflow: hidden; transform-origin: center; flex: none; background: var(--bg); color: var(--ink); font-family: var(--body); }
+#world { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+#hud { position: absolute; left: 60px; right: 60px; top: 60px; display: flex; justify-content: space-between; align-items: center; font: var(--hud-font); color: var(--hud); }
 .scene { position: absolute; inset: 0; padding: 170px 60px 0; display: none; flex-direction: column; gap: 34px; }
-.box { background: var(--paper); border: 8px solid var(--ink); box-shadow: inset 0 0 0 6px var(--paper), inset 0 0 0 10px var(--shade), 10px 10px 0 rgba(26, 28, 44, .45); padding: 40px 44px; }
-.title { font: 54px/1.25 var(--px); color: #fff; text-shadow: 6px 6px 0 var(--ink); margin: 0; }
-.title.big { font-size: 92px; line-height: 1.12; }
-.label { font: 28px/1.3 var(--px); }
-.vt { font: 52px/1.05 var(--vt); }
-.huge { font: 104px/1 var(--px); letter-spacing: -2px; }
 .row { display: flex; align-items: center; gap: 30px; }
-canvas.icon { image-rendering: pixelated; flex: none; }
+canvas.icon { flex: none; width: 96px; height: 96px; }
+.panel { background: var(--panel); color: var(--panel-ink); padding: 40px 44px; position: relative; }
+.title { font: var(--title-font); color: var(--title); margin: 0; }
+.title.big { font-size: var(--big-size); line-height: 1.05; }
+.sub { font: var(--sub-font); color: var(--title); margin: 0; }
+.label { font: var(--label-font); color: var(--muted); }
+.huge { font: var(--huge-font); margin: 22px 0; }
+.line { font: var(--line-font); }
 .bars { display: grid; gap: 22px; margin-top: 30px; }
 .bar { display: grid; grid-template-columns: 120px 1fr 250px; align-items: center; gap: 20px; }
-.bar .k { font: 28px/1 var(--px); }
-.bar .v { font: 56px/1 var(--vt); text-align: right; }
-.meter { height: 44px; border: 6px solid var(--ink); background: var(--shade); position: relative; }
-.meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background-image: repeating-linear-gradient(90deg, currentColor 0 26px, transparent 26px 32px); }
-.tag { display: inline-block; font: 26px/1 var(--px); padding: 12px 16px; border: 6px solid currentColor; background: var(--paper); }
-.good { color: var(--good); } .bad { color: var(--bad); } .same { color: #5d6b84; }
-.stat { display: grid; grid-template-columns: auto 1fr auto; gap: 26px; align-items: center; padding: 26px 0; border-bottom: 6px dotted var(--shade); }
-.stat:last-child { border-bottom: 0; }
-.stat .n { font: 28px/1.3 var(--px); }
-.stat .s { font: 44px/1 var(--vt); color: #5d6b84; margin-top: 8px; }
-.stat .v { font: 64px/1 var(--px); text-align: right; }
-.quest { display: grid; grid-template-columns: 64px 1fr; gap: 26px; align-items: start; padding: 24px 0; border-bottom: 6px dotted var(--shade); }
-.quest:last-child { border-bottom: 0; }
-.quest .chk { width: 56px; height: 56px; border: 6px solid var(--ink); margin-top: 4px; }
-.quest h3 { font: 30px/1.35 var(--px); margin: 0 0 12px; }
-.quest p { font: 46px/1 var(--vt); margin: 0; color: #3f4a62; }
-#dialog { position: absolute; left: 60px; right: 60px; bottom: 90px; min-height: 300px; font: 62px/1.1 var(--vt); }
-#dialog .who { position: absolute; top: -34px; left: 36px; background: var(--ink); color: var(--paper); font: 24px/1 var(--px); padding: 14px 18px; }
-#dialog .more { position: absolute; right: 34px; bottom: 22px; font: 30px/1 var(--px); }
-#controls { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; background: var(--paper); border: 4px solid var(--ink); padding: 6px 12px; font: 12px/1 var(--px); }
-#controls button { background: var(--ink); color: var(--paper); border: 0; font: 12px/1 var(--px); cursor: pointer; padding: 10px 12px; }
-#controls input { width: 200px; accent-color: var(--grass); }
-#start { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(26, 28, 44, .55); border: 0; cursor: pointer; font: 20px/1.6 var(--px); color: #fff; text-shadow: 3px 3px 0 var(--ink); }
+.bar .k { font: var(--label-font); }
+.bar .v { font: var(--line-font); text-align: right; }
+.meter { height: 44px; position: relative; background: var(--track); }
+.meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: currentColor; }
+.tag { display: inline-block; font: var(--tag-font); padding: 12px 18px; border: 5px solid currentColor; }
+.good { color: var(--good); } .bad { color: var(--bad); } .same { color: var(--muted); }
+.stat { display: grid; grid-template-columns: auto 1fr auto; gap: 26px; align-items: center; padding: 26px 0; border-bottom: var(--rule); }
+.stat:last-child, .quest:last-child { border-bottom: 0; }
+.stat .n { font: var(--label-font); color: var(--panel-ink); }
+.stat .s { font: var(--line-font); font-size: 42px; color: var(--muted); margin-top: 8px; }
+.stat .v { font: var(--stat-font); text-align: right; }
+.stat canvas.icon { width: 72px; height: 72px; }
+.quest { display: grid; grid-template-columns: 64px 1fr; gap: 26px; align-items: start; padding: 24px 0; border-bottom: var(--rule); }
+.quest .chk { width: 56px; height: 56px; border: 6px solid currentColor; margin-top: 4px; }
+.quest h3 { font: var(--quest-font); margin: 0 0 12px; }
+.quest p { font: var(--line-font); font-size: 44px; margin: 0; color: var(--muted); }
+#dialog { position: absolute; left: 60px; right: 60px; bottom: 90px; min-height: 300px; padding: 44px; background: var(--panel); color: var(--panel-ink); font: var(--dialog-font); }
+#dialog .who { position: absolute; top: -34px; left: 36px; padding: 14px 18px; font: var(--who-font); background: var(--who-bg); color: var(--who-ink); }
+#dialog .more { position: absolute; right: 34px; bottom: 22px; font: 30px/1 var(--body); }
+#controls { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; background: #f4f4e8; border: 3px solid #1a1c2c; padding: 6px 12px; font: 13px/1 ui-monospace, monospace; }
+#controls button { background: #1a1c2c; color: #f4f4e8; border: 0; font: 13px/1 ui-monospace, monospace; cursor: pointer; padding: 10px 12px; min-height: 36px; }
+#controls input { width: min(200px, 28vw); }
+#start { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .5); border: 0; cursor: pointer; font: 22px/1.6 ui-monospace, monospace; color: #fff; letter-spacing: .1em; }
 .render #controls, .render #start { display: none; }
+
+/* ---------- retro: 16-bit handheld RPG */
+.th-retro { --bg: #41a6f6; --ink: #1a1c2c; --panel: #f4f4e8; --panel-ink: #1a1c2c; --muted: #5d6b84; --title: #fff; --hud: #fff; --track: #c2c3c7;
+  --prev: #8b9bb4; --cur: #38b764; --good: #2a9d56; --bad: #e43b44; --who-bg: #1a1c2c; --who-ink: #f4f4e8; --rule: 6px dotted #c2c3c7;
+  --body: "VT323", monospace; --hud-font: 30px/1 "Press Start 2P", monospace; --title-font: 54px/1.25 "Press Start 2P", monospace; --big-size: 92px;
+  --sub-font: 40px/1.3 "Press Start 2P", monospace; --label-font: 28px/1.3 "Press Start 2P", monospace; --huge-font: 104px/1 "Press Start 2P", monospace;
+  --line-font: 56px/1.05 "VT323", monospace; --tag-font: 26px/1 "Press Start 2P", monospace; --stat-font: 64px/1 "Press Start 2P", monospace;
+  --quest-font: 30px/1.35 "Press Start 2P", monospace; --dialog-font: 62px/1.1 "VT323", monospace; --who-font: 24px/1 "Press Start 2P", monospace; }
+.th-retro #stage { text-transform: uppercase; }
+.th-retro #world { image-rendering: pixelated; }
+.th-retro canvas.icon { image-rendering: pixelated; }
+.th-retro .title, .th-retro .sub, .th-retro #hud { text-shadow: 6px 6px 0 #1a1c2c; }
+.th-retro .panel, .th-retro #dialog { border: 8px solid #1a1c2c; box-shadow: inset 0 0 0 6px #f4f4e8, inset 0 0 0 10px #c2c3c7, 10px 10px 0 rgba(26, 28, 44, .45); }
+.th-retro .meter { border: 6px solid #1a1c2c; }
+.th-retro .meter i { background: repeating-linear-gradient(90deg, currentColor 0 26px, transparent 26px 32px); }
+.th-retro .tag { background: #f4f4e8; }
+
+/* ---------- space: mission control */
+.th-space { --bg: #05070f; --ink: #d9f6ff; --panel: rgba(8, 20, 38, .82); --panel-ink: #d9f6ff; --muted: #6f93a8; --title: #e8fbff; --hud: #5ee6ff; --track: rgba(94, 230, 255, .12);
+  --prev: #7a8ba8; --cur: #5ee6ff; --good: #6dffb0; --bad: #ff6b8a; --who-bg: #5ee6ff; --who-ink: #05070f; --rule: 2px solid rgba(94, 230, 255, .18);
+  --body: "Share Tech Mono", monospace; --hud-font: 28px/1 "Share Tech Mono", monospace; --title-font: 800 60px/1.15 "Orbitron", sans-serif; --big-size: 96px;
+  --sub-font: 500 38px/1.3 "Orbitron", sans-serif; --label-font: 30px/1.3 "Share Tech Mono", monospace; --huge-font: 800 124px/1 "Orbitron", sans-serif;
+  --line-font: 50px/1.1 "Share Tech Mono", monospace; --tag-font: 28px/1 "Share Tech Mono", monospace; --stat-font: 800 70px/1 "Orbitron", sans-serif;
+  --quest-font: 500 38px/1.3 "Orbitron", sans-serif; --dialog-font: 54px/1.2 "Share Tech Mono", monospace; --who-font: 26px/1 "Share Tech Mono", monospace; }
+.th-space #hud, .th-space .label { letter-spacing: .14em; text-transform: uppercase; }
+.th-space .title { text-shadow: 0 0 24px rgba(94, 230, 255, .55); }
+.th-space .panel, .th-space #dialog { border: 2px solid rgba(94, 230, 255, .55); box-shadow: 0 0 40px rgba(94, 230, 255, .18), inset 0 0 60px rgba(94, 230, 255, .06); clip-path: polygon(0 28px, 28px 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%); }
+.th-space .meter { height: 24px; border-radius: 12px; overflow: hidden; }
+.th-space .meter i { box-shadow: 0 0 22px currentColor; border-radius: 12px; }
+.th-space .tag { border-width: 2px; border-radius: 30px; }
+.th-space #dialog { padding-top: 84px; }
+.th-space #dialog .who { top: 0; left: 28px; }
+.th-space .quest .chk { border-width: 3px; border-radius: 50%; }
+
+/* ---------- matchday: stadium scoreboard */
+.th-match { --bg: #0b1a12; --ink: #fff; --panel: #0d0d0d; --panel-ink: #ffd34d; --muted: #b9a24a; --title: #fff; --hud: #fff; --track: #2a2a2a;
+  --prev: #9aa3ad; --cur: #ffd34d; --good: #4dff88; --bad: #ff5a4d; --who-bg: #e6312b; --who-ink: #fff; --rule: 4px solid #232323;
+  --body: "Barlow Condensed", sans-serif; --hud-font: 700 34px/1 "Barlow Condensed", sans-serif; --title-font: 96px/1 "Bebas Neue", sans-serif; --big-size: 170px;
+  --sub-font: 700 52px/1.1 "Barlow Condensed", sans-serif; --label-font: 700 36px/1.1 "Barlow Condensed", sans-serif; --huge-font: 190px/0.9 "Bebas Neue", sans-serif;
+  --line-font: 500 52px/1.1 "Barlow Condensed", sans-serif; --tag-font: 700 34px/1 "Barlow Condensed", sans-serif; --stat-font: 110px/1 "Bebas Neue", sans-serif;
+  --quest-font: 64px/1 "Bebas Neue", sans-serif; --dialog-font: 500 60px/1.12 "Barlow Condensed", sans-serif; --who-font: 700 30px/1 "Barlow Condensed", sans-serif; }
+.th-match #hud, .th-match .label, .th-match .tag { text-transform: uppercase; letter-spacing: .06em; }
+.th-match .title { text-shadow: 0 6px 0 rgba(0, 0, 0, .5); letter-spacing: .02em; }
+.th-match .panel { border: 6px solid #2b2b2b; border-radius: 18px; box-shadow: 0 20px 50px rgba(0, 0, 0, .6); background-image: radial-gradient(rgba(255, 255, 255, .05) 2px, transparent 2.5px); background-size: 12px 12px; }
+.th-match .huge, .th-match .stat .v { text-shadow: 0 0 26px rgba(255, 211, 77, .55); }
+.th-match #dialog { background: #fff; color: #111; border-left: 18px solid #e6312b; }
+.th-match .meter { height: 40px; }
+.th-match .meter i { background: repeating-linear-gradient(90deg, currentColor 0 18px, transparent 18px 24px); box-shadow: 0 0 18px currentColor; }
+
+/* ---------- newsroom: breaking-news broadcast */
+.th-news { --bg: #0a1a4a; --ink: #fff; --panel: #fff; --panel-ink: #0b1530; --muted: #5a6788; --title: #fff; --hud: #fff; --track: #e3e7f0;
+  --prev: #9aa6c2; --cur: #c8102e; --good: #0a8f4f; --bad: #c8102e; --who-bg: #c8102e; --who-ink: #fff; --rule: 3px solid #e3e7f0;
+  --body: "Archivo", sans-serif; --hud-font: 700 30px/1 "Archivo", sans-serif; --title-font: 72px/1.05 "Archivo Black", sans-serif; --big-size: 116px;
+  --sub-font: 700 44px/1.2 "Archivo", sans-serif; --label-font: 700 30px/1.2 "Archivo", sans-serif; --huge-font: 136px/1 "Archivo Black", sans-serif;
+  --line-font: 500 46px/1.15 "Archivo", sans-serif; --tag-font: 700 30px/1 "Archivo", sans-serif; --stat-font: 84px/1 "Archivo Black", sans-serif;
+  --quest-font: 44px/1.15 "Archivo Black", sans-serif; --dialog-font: 700 54px/1.15 "Archivo", sans-serif; --who-font: 30px/1 "Archivo Black", sans-serif; }
+.th-news #hud, .th-news .label, .th-news #dialog .who { text-transform: uppercase; letter-spacing: .08em; }
+.th-news .scene > .row .title { background: #c8102e; padding: 10px 26px 4px; }
+.th-news .panel { border-top: 14px solid #c8102e; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+.th-news #dialog { border-bottom: 14px solid #c8102e; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+.th-news .tag { border-width: 4px; }
+
+/* ---------- notebook: hand-drawn field notes */
+.th-notes { --bg: #f6f0df; --ink: #1d2b5a; --panel: rgba(255, 253, 244, .9); --panel-ink: #1d2b5a; --muted: #5a6a9a; --title: #1d2b5a; --hud: #b23a3a; --track: rgba(29, 43, 90, .08);
+  --prev: #8d97b8; --cur: #2f6fdb; --good: #2e8b57; --bad: #c0392b; --who-bg: #f5d547; --who-ink: #1d2b5a; --rule: 3px dashed rgba(29, 43, 90, .25);
+  --body: "Patrick Hand", cursive; --hud-font: 700 44px/1 "Caveat", cursive; --title-font: 700 104px/1 "Caveat", cursive; --big-size: 150px;
+  --sub-font: 700 60px/1.1 "Caveat", cursive; --label-font: 40px/1.1 "Patrick Hand", cursive; --huge-font: 700 170px/0.95 "Caveat", cursive;
+  --line-font: 50px/1.15 "Patrick Hand", cursive; --tag-font: 38px/1 "Patrick Hand", cursive; --stat-font: 700 110px/1 "Caveat", cursive;
+  --quest-font: 700 64px/1.05 "Caveat", cursive; --dialog-font: 56px/1.2 "Patrick Hand", cursive; --who-font: 700 40px/1 "Caveat", cursive; }
+.th-notes .panel, .th-notes #dialog { border: 4px solid #1d2b5a; border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px; box-shadow: 6px 8px 0 rgba(29, 43, 90, .15); }
+.th-notes .panel::before { content: ""; position: absolute; top: -22px; left: 50%; width: 180px; height: 44px; margin-left: -90px; background: rgba(245, 213, 71, .7); transform: rotate(-3deg); }
+.th-notes .tag { border-width: 4px; border-radius: 40px 12px 40px 12px; }
+.th-notes .meter { height: 40px; border: 4px solid #1d2b5a; border-radius: 22px 8px 22px 8px; }
+.th-notes .meter i { background: repeating-linear-gradient(-45deg, currentColor 0 10px, transparent 10px 18px); border-radius: 18px 6px 18px 6px; }
+.th-notes .quest .chk { border-radius: 10px 18px 8px 16px; border-width: 5px; }
+.th-notes #dialog .who { transform: rotate(-4deg); }
 </style>
 </head>
 <body>
 <div id="stage">
-  <canvas id="world" width="180" height="320"></canvas>
-  <div id="hud"><span id="hudL"></span><span>QUEST LOG</span></div>
+  <canvas id="world" width="1080" height="1920"></canvas>
+  <div id="hud"><span id="hudL"></span><span id="hudR"></span></div>
 
   <section class="scene" data-scene="intro">
-    <div class="row" style="margin-top:120px"><canvas class="icon" data-icon="star"></canvas><span class="label" style="color:#fff;text-shadow:4px 4px 0 var(--ink)">MONTHLY RECAP</span></div>
+    <div class="row" style="margin-top:120px"><canvas class="icon" data-icon="star"></canvas><span class="sub" id="introEyebrow"></span></div>
     <h1 class="title big" id="introMonth"></h1>
-    <p class="title" id="introVs" style="font-size:40px"></p>
+    <p class="sub" id="introVs"></p>
   </section>
 
   <section class="scene" data-scene="steps">
-    <div class="row"><canvas class="icon" data-icon="shoe"></canvas><h2 class="title">STEPS</h2></div>
-    <div class="box">
-      <div class="label">PER DAY</div>
-      <div class="huge" id="stepsBig" style="margin:22px 0 22px"></div>
+    <div class="row"><canvas class="icon" data-icon="shoe"></canvas><h2 class="title" id="stepsTitle"></h2></div>
+    <div class="panel">
+      <div class="label" id="stepsUnit"></div>
+      <div class="huge" id="stepsBig"></div>
       <span class="tag" id="stepsTag"></span>
       <div class="bars" id="stepsBars"></div>
     </div>
-    <div class="box row" id="stepsBest" style="padding:30px 40px"><canvas class="icon" data-icon="trophy"></canvas><div><div class="label">BEST DAY</div><div class="vt" id="stepsBestTxt" style="margin-top:10px"></div></div></div>
+    <div class="panel row" id="stepsBest" style="padding:30px 40px"><canvas class="icon" data-icon="trophy"></canvas><div><div class="label" id="bestLabel"></div><div class="line" id="stepsBestTxt" style="margin-top:10px"></div></div></div>
   </section>
 
   <section class="scene" data-scene="sleep">
-    <div class="row"><canvas class="icon" data-icon="moon"></canvas><h2 class="title">SLEEP</h2></div>
-    <div class="box">
-      <div class="label">PER NIGHT</div>
-      <div class="huge" id="sleepBig" style="margin:22px 0 22px"></div>
+    <div class="row"><canvas class="icon" data-icon="moon"></canvas><h2 class="title" id="sleepTitle"></h2></div>
+    <div class="panel">
+      <div class="label" id="sleepUnit"></div>
+      <div class="huge" id="sleepBig"></div>
       <span class="tag" id="sleepTag"></span>
       <div class="bars" id="sleepBars"></div>
     </div>
-    <div class="box" id="sleepMore" style="padding:30px 40px"></div>
+    <div class="panel" id="sleepMore" style="padding:30px 40px"></div>
   </section>
 
   <section class="scene" data-scene="heart">
-    <div class="row"><canvas class="icon" data-icon="heart"></canvas><h2 class="title">RECOVERY</h2></div>
-    <div class="box" id="heartStats" style="padding:20px 44px"></div>
+    <div class="row"><canvas class="icon" data-icon="heart"></canvas><h2 class="title" id="heartTitle"></h2></div>
+    <div class="panel" id="heartStats" style="padding:20px 44px"></div>
   </section>
 
   <section class="scene" data-scene="actions">
     <div class="row"><canvas class="icon" data-icon="flag"></canvas><h2 class="title" id="questTitle"></h2></div>
-    <div class="box" id="questList" style="padding:20px 44px"></div>
+    <div class="panel" id="questList" style="padding:20px 44px"></div>
   </section>
 
   <section class="scene" data-scene="outro">
-    <div class="row" style="margin-top:160px"><canvas class="icon" data-icon="save"></canvas><span class="label" style="color:#fff;text-shadow:4px 4px 0 var(--ink)">GAME SAVED</span></div>
-    <h1 class="title big" id="outroTitle" style="font-size:72px"></h1>
-    <p class="title" id="outroNote" style="font-size:24px;line-height:1.7;margin-top:20px">MADE ON YOUR OWN DEVICE FROM YOUR SAMSUNG HEALTH EXPORT. WELLNESS PATTERNS, NOT MEDICAL ADVICE.</p>
+    <div class="row" style="margin-top:160px"><canvas class="icon" data-icon="check"></canvas><span class="sub" id="outroEyebrow"></span></div>
+    <h1 class="title big" id="outroTitle"></h1>
+    <p class="label" id="outroNote" style="color:var(--title);line-height:1.5;margin-top:20px">Made on your own device from your Samsung Health export. Wellness patterns, not medical advice.</p>
   </section>
 
-  <div class="box" id="dialog"><span class="who">LOG</span><span id="dlgText"></span><span class="more">&#9660;</span></div>
+  <div id="dialog"><span class="who" id="who"></span><span id="dlgText"></span><span class="more">&#9660;</span></div>
 </div>
 <button id="start" type="button">PRESS START</button>
 <div id="controls"><button id="play" type="button">PAUSE</button><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position"><span id="clockTxt">0:00</span><button id="restart" type="button">RESTART</button></div>
+<audio id="sfx" preload="auto"></audio>
 
 <script>
 {
@@ -124,90 +196,218 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const seg = (p, a, b) => clamp((p - a) / (b - a));
-const step = (x, n = 6) => Math.floor(clamp(x) * n) / n;     // stepped easing: motion in pixel-art jumps
+const step = (x, n = 6) => Math.floor(clamp(x) * n) / n;
+const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
 const fmtInt = (v) => v == null ? "-" : Math.round(v).toLocaleString("en-US");
+function rand(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
 const A = D.compare.a, B = D.compare.b;
 const M = Object.fromEntries(D.compare.metrics.map((m) => [m.metric, m]));
 const mean = (k, p) => M[k] && M[k][p] ? M[k][p].mean : null;
 const cap = D.captions || {};
-const PREV = D.prev.month_name.slice(0, 3).toUpperCase(), CUR = D.month.month_name.slice(0, 3).toUpperCase();
+const PREV = D.prev.month_name.slice(0, 3), CUR = D.month.month_name.slice(0, 3);
+const nextMonth = (() => { const d = new Date(D.month.end + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toLocaleDateString("en-US", { month: "long" }); })();
 
-function clock(h) { if (h == null) return "-"; const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; }
-function hm(h) { if (h == null) return "-"; const m = Math.round(h * 60); return `${Math.floor(m / 60)}H ${String(m % 60).padStart(2, "0")}M`; }
-function fmt(k, v) { return v == null ? "-" : k === "sleep_h" ? hm(v) : (k === "bedtime_h" || k === "wake_h") ? clock(v) : k === "sleep_segments" ? v.toFixed(1) : fmtInt(v); }
-function status(m) {
-  if (!m || m.delta == null || !m.verdict) return "same";
-  return m.verdict.endsWith("improvement") ? "good" : m.verdict.endsWith("decline") ? "bad" : "same";
-}
-function deltaText(m) {
-  if (!m || m.delta == null) return "NO DATA";
-  if (m.metric === "bedtime_h" || m.metric === "wake_h") { const n = Math.round(m.delta * 60); return n === 0 ? "SAME TIME" : `${Math.abs(n)} MIN ${n > 0 ? "LATER" : "EARLIER"}`; }
-  if (m.metric === "sleep_h") { const n = Math.round(m.delta * 60); return `${n > 0 ? "+" : n < 0 ? "-" : ""}${Math.abs(n)} MIN`; }
-  if (m.delta_pct == null) return "-";
-  return `${m.delta_pct > 0 ? "+" : ""}${m.delta_pct}%`;
-}
-const arrow = (m) => !m || m.delta == null || Math.abs(m.delta_pct ?? 0) < 0.5 ? "=" : m.delta > 0 ? "\u25B2" : "\u25BC";
-function pop(node, p, at, dur = 0.08) {   // pixel pop-in: hidden, then hard steps
-  const x = seg(p, at, at + dur);
-  node.style.visibility = x > 0 ? "visible" : "hidden";
-  node.style.transform = `translateY(${(1 - step(x, 3)) * 24}px)`;
-}
+/* ------------------------------------------------------------ sound cues
+   While recording, seek() notes what happens on screen (a scene starts, a panel appears, a
+   letter is typed, a counter ticks). Python turns that list into the sound-effects track. */
+let REC = null, T = 0;
+const cue = (kind, x) => { if (REC) REC.push([Math.round(T * 1000) / 1000, kind, x ?? null]); };
 
-/* ------------------------------------------------------------ pixel icons (12x12, objects only) */
-const PAL = { K: "#1a1c2c", W: "#f4f4e8", R: "#e43b44", Y: "#f7d046", B: "#3b5dc9" };
-const ICONS = {
+/* ------------------------------------------------------------ themes */
+const PIX = {
   shoe: ["............", "....KKKK....", "...KWWWWK...", "...KWBBWK...", "...KWWWWKK..", "..KWWBWWWWK.", ".KWWWWWWWWWK", ".KRRRRRRRRRK", ".KKKKKKKKKKK", "............", "............", "............"],
   moon: ["....KKKK....", "..KKYYYYK...", ".KYYYYKK....", ".KYYYK......", "KYYYYK......", "KYYYYK......", "KYYYYK......", "KYYYYYK.....", ".KYYYYYKKKK.", ".KYYYYYYYYYK", "..KKYYYYYKK.", "....KKKKK..."],
   heart: ["............", ".KKK...KKK..", "KRRRK.KRRRK.", "KRWRRKRRRRK.", "KRRRRRRRRRK.", "KRRRRRRRRRK.", ".KRRRRRRRK..", "..KRRRRRK...", "...KRRRK....", "....KRK.....", ".....K......", "............"],
   star: [".....KK.....", "....KYYK....", "....KYYK....", "KKKKKYYKKKKK", "KYYYYYYYYYYK", ".KYYYYYYYYK.", "..KYYYYYYK..", "..KYYYYYYK..", ".KYYYKKYYYK.", ".KYYK..KYYK.", "KYKK....KKYK", "KK........KK"],
   trophy: ["KKKKKKKKKKKK", "KYYYYYYYYYYK", "KYKYYYYYYKYK", "KYKYYYYYYKYK", ".KKYYYYYYKK.", "..KYYYYYYK..", "...KYYYYK...", "....KYYK....", "....KYYK....", "...KKYYKK...", "..KYYYYYYK..", "..KKKKKKKK.."],
   flag: ["KK..........", "KRKKKK......", "KRRRRRKKK...", "KRRRRRRRRK..", "KRRRRRRRRK..", "KRRRRRKKK...", "KRKKKK......", "KK..........", "KK..........", "KK..........", "KK..........", "KK.........."],
-  save: ["KKKKKKKKKKK.", "KBBKWWWKBBK.", "KBBKWWWKBBKK", "KBBKKKKKBBBK", "KBBBBBBBBBBK", "KBKKKKKKKKBK", "KBKWWWWWWKBK", "KBKWKKKKWKBK", "KBKWWWWWWKBK", "KBKWKKKKWKBK", "KBKWWWWWWKBK", "KKKKKKKKKKKK"],
+  check: ["KKKKKKKKKKK.", "KBBKWWWKBBK.", "KBBKWWWKBBKK", "KBBKKKKKBBBK", "KBBBBBBBBBBK", "KBKKKKKKKKBK", "KBKWWWWWWKBK", "KBKWKKKKWKBK", "KBKWWWWWWKBK", "KBKWKKKKWKBK", "KBKWWWWWWKBK", "KKKKKKKKKKKK"],
 };
-function drawIcon(cv, name, scale = 8) {
-  const map = ICONS[name]; cv.width = cv.height = 12 * scale;
-  const g = cv.getContext("2d");
-  map.forEach((row, y) => [...row].forEach((c, x) => { if (PAL[c]) { g.fillStyle = PAL[c]; g.fillRect(x * scale, y * scale, scale, scale); } }));
+const PAL = { K: "#1a1c2c", W: "#f4f4e8", R: "#e43b44", Y: "#f7d046", B: "#3b5dc9" };
+// vector icons in a 24x24 box, for the other themes
+const VEC = {
+  shoe: "M2 16h8.5l2.5-4.5 4 2.5h4.5c1 0 1.5.8 1.5 1.6V18H2z M7 12.5l2 1.5 M9.5 10.5l2 1.5",
+  moon: "M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z",
+  heart: "M12 20.5s-7.5-4.6-9.4-9.2C1.2 7.8 3.6 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.4 0 5.8 3.3 4.4 6.8-1.9 4.6-9.4 9.2-9.4 9.2z",
+  star: "M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.6-.7z",
+  trophy: "M7 3h10v5a5 5 0 0 1-10 0z M7 5H3.5c0 3 1.5 5 4 5.3 M17 5h3.5c0 3-1.5 5-4 5.3 M12 13v4 M9.5 17h5l1 4h-7z",
+  flag: "M5 21V3 M5 4h12l-2.5 4 2.5 4H5",
+  check: "M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19z M7.5 12.3l3 3 6-6.3",
+};
+
+const THEMES = {
+  retro: {
+    res: [180, 320], pop: "step",
+    words: { hud: "Quest log", intro: "Monthly recap", steps: "Steps", sleep: "Sleep", heart: "Recovery", quests: `${nextMonth.slice(0, 3)} quests`, outroEye: "Game saved", outro: `See you in ${nextMonth}`, who: "Log", perDay: "Per day", perNight: "Per night", best: "Best day" },
+    moods: { intro: "dusk", steps: "day", sleep: "night", heart: "day", actions: "dusk", outro: "night" },
+    icon(cv, name) {
+      const s = 8; cv.width = cv.height = 96; const g = cv.getContext("2d");
+      PIX[name].forEach((row, y) => [...row].forEach((c, x) => { if (PAL[c]) { g.fillStyle = PAL[c]; g.fillRect(x * s, y * s, s, s); } }));
+    },
+    world(g, t, mood) {
+      const night = mood === "night", sky = { day: ["#41a6f6", "#73eff7", "#94e0f7"], night: ["#1a1c2c", "#29366f", "#3b5dc9"], dusk: ["#5d275d", "#ef7d57", "#b13e53"] }[mood];
+      g.fillStyle = sky[0]; g.fillRect(0, 0, 180, 110); g.fillStyle = sky[1]; g.fillRect(0, 110, 180, 110); g.fillStyle = sky[2]; g.fillRect(0, 160, 180, 60);
+      if (night) {
+        for (let i = 0; i < 40; i++) if (rand(i + Math.floor(t * 2)) > 0.15) { g.fillStyle = "#f4f4e8"; g.fillRect(Math.floor(rand(i) * 180), Math.floor(rand(i + 99) * 150), 1, 1); }
+        g.fillStyle = "#f7d046";
+        for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) if (x * x + y * y <= 64 && (x - 5) ** 2 + (y + 3) ** 2 > 49) g.fillRect(148 + x, 32 + y, 1, 1);
+      } else {
+        g.fillStyle = mood === "dusk" ? "#ffcd75" : "#f7d046"; g.fillRect(140, 26, 16, 16);
+        for (let i = 0; i < 4; i++) { const x = Math.floor(((rand(i) * 260 + t * (3 + i)) % 260) - 40), y = 20 + i * 26; g.fillStyle = "#f4f4e8"; g.fillRect(x, y, 28, 6); g.fillRect(x + 6, y - 4, 14, 4); }
+      }
+      const hill = (off, h, col, sp) => { g.fillStyle = col; for (let x = 0; x < 180; x += 2) { const wx = x + Math.floor(t * sp); const y = Math.floor(off - h * (0.5 + 0.5 * Math.sin(wx / 23) * Math.cos(wx / 41))); g.fillRect(x, y, 2, 320 - y); } };
+      hill(214, 30, night ? "#1f3d50" : "#257179", 2); hill(240, 18, night ? "#2a5a4d" : "#38b764", 5);
+      g.fillStyle = night ? "#2a5a4d" : "#38b764"; g.fillRect(0, 240, 180, 80);
+      g.fillStyle = night ? "#1f3d50" : "#a7f070";
+      for (let y = 244; y < 320; y += 8) for (let x = (y / 8) % 2 ? 0 : 4; x < 180; x += 8) g.fillRect((x + Math.floor(t * 10)) % 180, y, 2, 2);
+      g.fillStyle = night ? "#566c86" : "#c2a46a"; g.fillRect(0, 286, 180, 14);
+      g.fillStyle = night ? "#333c57" : "#8f6a3a";
+      for (let i = 0; i < 12; i++) { const x = Math.floor((i * 18 - (t * 14) % 18 + 180) % 198) - 9, y = 289 + (i % 2) * 5; g.fillRect(x, y, 4, 2); g.fillRect(x + 4, y, 1, 1); }
+    },
+  },
+
+  space: {
+    res: [1080, 1920], pop: "ease", stroke: "#5ee6ff",
+    words: { hud: "Mission log", intro: "Mission report", steps: "Steps", sleep: "Sleep cycle", heart: "Life support", quests: "Next objectives", outroEye: "Transmission ends", outro: `Next report: ${nextMonth}`, who: "Capcom", perDay: "Per day", perNight: "Per night", best: "Peak day" },
+    world(g, t) {
+      const gr = g.createLinearGradient(0, 0, 0, 1920); gr.addColorStop(0, "#02030a"); gr.addColorStop(1, "#0a1630"); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1920);
+      for (let i = 0; i < 260; i++) {
+        const depth = 0.3 + rand(i + 7) * 0.7, x = (((rand(i) * 1180 - t * 12 * depth) % 1180) + 1180) % 1180 - 50, y = rand(i + 50) * 1920;
+        const tw = 0.5 + 0.5 * Math.sin(t * (1 + rand(i + 3) * 3) + i);
+        g.fillStyle = `rgba(220,240,255,${(0.25 + 0.75 * tw) * depth})`; g.fillRect(x, y, 2 + depth * 2, 2 + depth * 2);
+      }
+      const px = 160, py = 1700, R = 520;
+      const pg = g.createRadialGradient(px + 160, py - 200, 40, px, py, R); pg.addColorStop(0, "#3fb6d9"); pg.addColorStop(0.6, "#174a7a"); pg.addColorStop(1, "#071a33");
+      g.fillStyle = pg; g.beginPath(); g.arc(px, py, R, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(94,230,255,.35)"; g.lineWidth = 3; g.beginPath(); g.ellipse(px, py, R * 1.45, R * 0.32, -0.35, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([10, 14]); g.strokeStyle = "rgba(94,230,255,.25)"; g.beginPath(); g.ellipse(540, 1000, 620, 260, -0.2, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+      const a = t * 0.35, c = Math.cos(-0.2), s = Math.sin(-0.2), ox = Math.cos(a) * 620, oy = Math.sin(a) * 260;
+      const sx = 540 + ox * c - oy * s, sy = 1000 + ox * s + oy * c;
+      g.fillStyle = "#e8fbff"; g.shadowColor = "#5ee6ff"; g.shadowBlur = 24; g.fillRect(sx - 8, sy - 4, 16, 8); g.fillRect(sx - 22, sy - 1, 44, 2); g.shadowBlur = 0;
+      g.save(); g.translate(900, 260); g.strokeStyle = "rgba(94,230,255,.18)"; g.lineWidth = 2;
+      [60, 120, 180].forEach((r) => { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); });
+      const sw = t * 1.6; g.fillStyle = "rgba(94,230,255,.16)"; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 180, sw, sw + 0.5); g.fill(); g.restore();
+    },
+  },
+
+  match: {
+    res: [1080, 1920], pop: "ease", stroke: "#ffd34d",
+    words: { hud: "Match report", intro: "Monthly derby", steps: "Steps", sleep: "Rest", heart: "Fitness", quests: `Game plan: ${nextMonth}`, outroEye: "Full time", outro: `Next fixture: ${nextMonth}`, who: "Commentary", perDay: "Per day", perNight: "Per night", best: "Man of the match" },
+    world(g, t) {
+      const gr = g.createLinearGradient(0, 0, 0, 900); gr.addColorStop(0, "#050914"); gr.addColorStop(1, "#14223a"); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1920);
+      [[120, 120], [960, 120]].forEach(([x, y]) => {
+        const fl = g.createRadialGradient(x, y, 10, x, y, 700); fl.addColorStop(0, "rgba(255,250,220,.55)"); fl.addColorStop(1, "rgba(255,250,220,0)");
+        g.fillStyle = fl; g.fillRect(0, 0, 1080, 1100);
+      });
+      const cols = ["#2b3550", "#3a2b40", "#24384a", "#e6312b", "#ffd34d"];
+      for (let i = 0; i < 900; i++) {
+        const x = rand(i) * 1080, y = 700 + rand(i + 9) * 380, bob = Math.sin(t * 6 + i) * (rand(i + 4) > 0.8 ? 6 : 1);
+        g.fillStyle = cols[rand(i + 6) > 0.92 ? 3 + Math.floor(rand(i + 2) * 2) : Math.floor(rand(i + 2) * 3)];
+        g.beginPath(); g.arc(x, y + bob, 9, 0, Math.PI * 2); g.fill();
+      }
+      for (let k = 0; k < 9; k++) {
+        const y0 = 1080 + Math.pow(k / 9, 1.6) * 840, y1 = 1080 + Math.pow((k + 1) / 9, 1.6) * 840;
+        g.fillStyle = k % 2 ? "#13502e" : "#176236"; g.fillRect(0, y0, 1080, y1 - y0 + 1);
+      }
+      g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(0, 1100); g.lineTo(1080, 1100); g.stroke();
+      g.beginPath(); g.ellipse(540, 1480, 300, 110, 0, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(540, 1100); g.lineTo(540, 1920); g.stroke();
+      const bx = 540 + Math.sin(t * 0.7) * 380, by = 1500 + Math.cos(t * 0.9) * 120;
+      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(bx + 10, by + 22, 26, 9, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(bx, by, 22, 0, Math.PI * 2); g.fill();
+    },
+  },
+
+  news: {
+    res: [1080, 1920], pop: "slide", stroke: "#ffffff", plate: "#c8102e",
+    words: { hud: "Health desk", intro: "Breaking", steps: "Steps", sleep: "Sleep", heart: "Recovery", quests: `What to watch in ${nextMonth}`, outroEye: "That's the news", outro: `Back in ${nextMonth}`, who: "Breaking", perDay: "Daily average", perNight: "Nightly average", best: "Record day" },
+    world(g, t) {
+      const gr = g.createLinearGradient(0, 0, 1080, 1920); gr.addColorStop(0, "#06123a"); gr.addColorStop(1, "#163a8c"); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1920);
+      g.save(); g.globalAlpha = 0.18; g.strokeStyle = "#9fc3ff"; g.lineWidth = 2;
+      const cx = 540, cy = 1150, R = 640;
+      g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+      for (let k = -3; k <= 3; k++) { const ry = R * Math.cos(k * Math.PI / 8); g.beginPath(); g.ellipse(cx, cy + R * Math.sin(k * Math.PI / 8), ry, ry * 0.18, 0, 0, Math.PI * 2); g.stroke(); }
+      for (let k = 0; k < 8; k++) { const ph = ((k / 8 + t * 0.03) % 1) * Math.PI; g.beginPath(); g.ellipse(cx, cy, Math.abs(Math.cos(ph)) * R, R, 0, 0, Math.PI * 2); g.stroke(); }
+      g.restore();
+      for (let i = 0; i < 6; i++) {
+        const x = ((rand(i) * 2200 + t * (120 + i * 30)) % 2600) - 800;
+        g.fillStyle = `rgba(255,255,255,${0.04 + rand(i + 5) * 0.04})`; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 140, 0); g.lineTo(x - 500, 1920); g.lineTo(x - 640, 1920); g.fill();
+      }
+      g.fillStyle = "#c8102e"; g.fillRect(0, 1860, 1080, 60);
+      g.fillStyle = "#fff"; g.font = "700 30px Archivo, sans-serif"; g.textBaseline = "middle";
+      const w = g.measureText(TICKER).width;
+      for (let x = -((t * 140) % w); x < 1080; x += w) g.fillText(TICKER, x, 1891);
+      g.fillStyle = Math.floor(t * 2) % 2 ? "#ff3b3b" : "#7a1020"; g.beginPath(); g.arc(1006, 32, 12, 0, Math.PI * 2); g.fill();
+    },
+  },
+
+  notes: {
+    res: [1080, 1920], pop: "wobble", stroke: "#1d2b5a",
+    words: { hud: "Field notes", intro: "Month in review", steps: "Steps", sleep: "Sleep", heart: "Heart", quests: `To do in ${nextMonth}`, outroEye: "Notebook closed", outro: `See you in ${nextMonth}`, who: "note", perDay: "a day, on average", perNight: "a night, on average", best: "Best day" },
+    world(g, t) {
+      g.fillStyle = "#f6f0df"; g.fillRect(0, 0, 1080, 1920);
+      for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(120,100,60,${rand(i + 3) * 0.06})`; g.fillRect(rand(i) * 1080, rand(i + 1) * 1920, 3, 3); }
+      g.strokeStyle = "rgba(70,120,200,.22)"; g.lineWidth = 2;
+      for (let y = 150; y < 1920; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(1080, y); g.stroke(); }
+      g.strokeStyle = "rgba(200,60,60,.35)"; g.beginPath(); g.moveTo(40, 0); g.lineTo(40, 1920); g.stroke();
+      g.strokeStyle = "rgba(140,90,40,.18)"; g.lineWidth = 10; g.beginPath(); g.arc(880, 1660, 110, 0.4, Math.PI * 1.85); g.stroke();
+      const boil = Math.floor(t * 8);   // footprints redrawn 8 times a second, like hand animation
+      g.strokeStyle = "#1d2b5a"; g.lineWidth = 4; g.lineCap = "round";
+      const n = Math.min(14, Math.floor(t * 0.9) + 3);
+      for (let i = 0; i < n; i++) {
+        const x = 90 + i * 70, y = 1400 + (i % 2) * 40, j = (k) => (rand(boil * 31 + i * 7 + k) - 0.5) * 4;
+        g.beginPath(); g.ellipse(x + j(1), y + j(2), 14, 24, -0.2, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(x + 14 + j(3), y - 34 + j(4), 5, 0, Math.PI * 2); g.stroke();
+      }
+    },
+  },
+};
+const NAME = THEMES[D.theme] ? D.theme : "retro", TH = THEMES[NAME], WD = TH.words;
+document.documentElement.classList.add(`th-${NAME}`);
+const TICKER = `${D.month.label.toUpperCase()} HEALTH REPORT   •   STEPS, SLEEP AND RECOVERY VS ${D.prev.month_name.toUpperCase()}   •   WELLNESS PATTERNS, NOT MEDICAL ADVICE   •   `;
+
+function drawIcon(cv, name) {
+  if (TH.icon) return TH.icon(cv, name);
+  cv.width = cv.height = 192; const g = cv.getContext("2d"); g.scale(8, 8);
+  if (TH.plate) { g.fillStyle = TH.plate; g.beginPath(); g.arc(12, 12, 12, 0, Math.PI * 2); g.fill(); g.translate(3.6, 3.6); g.scale(0.7, 0.7); }
+  g.strokeStyle = TH.stroke; g.lineWidth = NAME === "notes" ? 1.8 : 1.6; g.lineJoin = g.lineCap = "round";
+  if (NAME === "space") { g.shadowColor = TH.stroke; g.shadowBlur = 4; }
+  g.stroke(new Path2D(VEC[name]));
 }
 $$("canvas.icon").forEach((c) => drawIcon(c, c.dataset.icon));
 
-/* ------------------------------------------------------------ the world: a 180x320 pixel landscape */
-const W = $("#world").getContext("2d");
-const SKIES = { day: ["#41a6f6", "#73eff7"], night: ["#1a1c2c", "#29366f"], dusk: ["#5d275d", "#ef7d57"] };
-function rand(i) { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); }
-function world(t, mood) {
-  const night = mood === "night", [top, low] = SKIES[mood] || SKIES.day;
-  W.fillStyle = top; W.fillRect(0, 0, 180, 110);
-  W.fillStyle = low; W.fillRect(0, 110, 180, 110);
-  W.fillStyle = mood === "day" ? "#94e0f7" : night ? "#3b5dc9" : "#b13e53"; W.fillRect(0, 160, 180, 60);
-  if (night) {
-    for (let i = 0; i < 40; i++) { if (rand(i + Math.floor(t * 2)) > 0.15) { W.fillStyle = "#f4f4e8"; W.fillRect(Math.floor(rand(i) * 180), Math.floor(rand(i + 99) * 150), 1, 1); } }
-    W.fillStyle = "#f7d046";                            // crescent moon: a disc minus an offset disc
-    for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) if (x * x + y * y <= 64 && (x - 5) ** 2 + (y + 3) ** 2 > 49) W.fillRect(148 + x, 32 + y, 1, 1);
-  } else {
-    W.fillStyle = mood === "dusk" ? "#ffcd75" : "#f7d046"; W.fillRect(140, 26, 16, 16);
-    for (let i = 0; i < 4; i++) {
-      const x = Math.floor(((rand(i) * 260 + t * (3 + i)) % 260) - 40), y = 20 + i * 26;
-      W.fillStyle = "#f4f4e8"; W.fillRect(x, y, 28, 6); W.fillRect(x + 6, y - 4, 14, 4);
-    }
-  }
-  const hill = (off, h, col, speed) => {
-    W.fillStyle = col;
-    for (let x = 0; x < 180; x += 2) { const wx = x + Math.floor(t * speed); const y = Math.floor(off - h * (0.5 + 0.5 * Math.sin(wx / 23) * Math.cos(wx / 41))); W.fillRect(x, y, 2, 320 - y); }
-  };
-  hill(214, 30, night ? "#1f3d50" : "#257179", 2);
-  hill(240, 18, night ? "#2a5a4d" : "#38b764", 5);
-  W.fillStyle = night ? "#2a5a4d" : "#38b764"; W.fillRect(0, 240, 180, 80);
-  W.fillStyle = night ? "#1f3d50" : "#a7f070";
-  for (let y = 244; y < 320; y += 8) for (let x = (y / 8) % 2 ? 0 : 4; x < 180; x += 8) W.fillRect((x + Math.floor(t * 10)) % 180, y, 2, 2);
-  W.fillStyle = night ? "#566c86" : "#c2a46a"; W.fillRect(0, 286, 180, 14);
-  W.fillStyle = night ? "#333c57" : "#8f6a3a";
-  for (let i = 0; i < 12; i++) {                        // footprints marching along the path
-    const x = Math.floor((i * 18 - (t * 14) % 18 + 180) % 198) - 9, y = 289 + (i % 2) * 5;
-    W.fillRect(x, y, 4, 2); W.fillRect(x + 4, y, 1, 1);
-  }
+/* ------------------------------------------------------------ formatting */
+function clock(h) { if (h == null) return "-"; const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; }
+function hm(h) { if (h == null) return "-"; const m = Math.round(h * 60); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; }
+function fmt(k, v) { return v == null ? "-" : k === "sleep_h" ? hm(v) : (k === "bedtime_h" || k === "wake_h") ? clock(v) : k === "sleep_segments" ? v.toFixed(1) : fmtInt(v); }
+function status(m) { if (!m || m.delta == null || !m.verdict) return "same"; return m.verdict.endsWith("improvement") ? "good" : m.verdict.endsWith("decline") ? "bad" : "same"; }
+function deltaText(m) {
+  if (!m || m.delta == null) return "no data";
+  if (m.metric === "bedtime_h" || m.metric === "wake_h") { const n = Math.round(m.delta * 60); return n === 0 ? "same time" : `${Math.abs(n)} min ${n > 0 ? "later" : "earlier"}`; }
+  if (m.metric === "sleep_h") { const n = Math.round(m.delta * 60); return `${n > 0 ? "+" : n < 0 ? "-" : ""}${Math.abs(n)} min`; }
+  if (m.delta_pct == null) return "-";
+  return `${m.delta_pct > 0 ? "+" : ""}${m.delta_pct}%`;
 }
+const arrow = (m) => !m || m.delta == null || Math.abs(m.delta_pct ?? 0) < 0.5 ? "=" : m.delta > 0 ? "\u25B2" : "\u25BC";
+
+/* ------------------------------------------------------------ motion */
+let SEED = 0;
+function pop(node, p, at, dur = 0.08) {
+  const x = seg(p, at, at + dur);
+  if (x > 0 && !node._on) cue("pop");
+  node._on = x > 0;
+  node.style.visibility = x > 0 ? "visible" : "hidden";
+  if (TH.pop === "step") { node.style.transform = `translateY(${(1 - step(x, 3)) * 24}px)`; return; }
+  const e = ease(x);
+  node.style.opacity = e;
+  if (TH.pop === "slide") node.style.transform = `translateX(${(1 - e) * -80}px)`;
+  else if (TH.pop === "wobble") { node._seed ??= ++SEED; node.style.transform = `translateY(${(1 - e) * 30}px) rotate(${(1 - e) * -3 + (rand(node._seed) - 0.5) * 1.2}deg)`; }
+  else node.style.transform = `translateY(${(1 - e) * 40}px) scale(${0.96 + 0.04 * e})`;
+}
+function counter(node, text) { if (node.textContent !== text) { node.textContent = text; cue("tick"); } }
+const grow = (p, a, b) => TH.pop === "step" ? step(seg(p, a, b), 12) : ease(seg(p, a, b));
 
 /* ------------------------------------------------------------ scenes */
 function bars(box, k, unitFn) {
@@ -217,70 +417,74 @@ function bars(box, k, unitFn) {
     r.innerHTML = `<span class="k">${lab}</span><span class="meter" style="color:${col}"><i></i></span><span class="v">${esc(unitFn(v))}</span>`;
     box.appendChild(r); return { r, fill: $("i", r), w: (v || 0) / max * 100 };
   });
-  return (p, at) => rows.forEach(({ r, fill, w }, i) => { pop(r, p, at + i * 0.05); fill.style.width = `${step(seg(p, at + i * 0.05, at + 0.25 + i * 0.05), 8) * w}%`; });
+  return (p, at) => rows.forEach(({ r, fill, w }, i) => {
+    pop(r, p, at + i * 0.05);
+    const a0 = at + i * 0.05, x = TH.pop === "step" ? step(seg(p, a0, a0 + 0.25), 8) : ease(seg(p, a0, a0 + 0.25));
+    fill.style.width = `${x * w}%`;
+  });
 }
-function tag(node, m) { node.className = `tag ${status(m)}`; node.textContent = `${arrow(m)} ${deltaText(m)} VS ${PREV}`; }
-const day = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }).toUpperCase();
+function tag(node, m) { node.className = `tag ${status(m)}`; node.textContent = `${arrow(m)} ${deltaText(m)} vs ${PREV}`; }
+const day = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 const SCENES = {
-  intro: { dur: 5, mood: "dusk", build(root) {
-    $("#introMonth").textContent = D.month.label.toUpperCase();
-    $("#introVs").textContent = `VS ${D.prev.label.toUpperCase()}`;
+  intro: { dur: 5, build(root) {
+    $("#introEyebrow").textContent = WD.intro;
+    $("#introMonth").textContent = D.month.label;
+    $("#introVs").textContent = `vs ${D.prev.label}`;
     return (p) => { pop($(".row", root), p, 0.02); pop($("#introMonth"), p, 0.1); pop($("#introVs"), p, 0.25); };
   } },
-  steps: { dur: 7, mood: "day", build(root) {
+  steps: { dur: 7, build(root) {
     const v = mean("steps", B); tag($("#stepsTag"), M.steps);
-    const b = bars($("#stepsBars"), "steps", fmtInt);
-    const best = $("#stepsBest");
-    if (D.best_day) $("#stepsBestTxt").textContent = `${fmtInt(D.best_day.steps)} STEPS ON ${day(D.best_day.day)}`; else best.remove();
+    $("#stepsTitle").textContent = WD.steps; $("#stepsUnit").textContent = WD.perDay; $("#bestLabel").textContent = WD.best;
+    const b = bars($("#stepsBars"), "steps", fmtInt), best = $("#stepsBest");
+    if (D.best_day) $("#stepsBestTxt").textContent = `${fmtInt(D.best_day.steps)} steps on ${day(D.best_day.day)}`; else best.remove();
     return (p) => {
-      pop($(".row", root), p, 0); pop($(".box", root), p, 0.04);
-      $("#stepsBig").textContent = fmtInt(v == null ? null : v * step(seg(p, 0.06, 0.3), 12)); pop($("#stepsTag"), p, 0.3);
+      pop($(".row", root), p, 0); pop($(".panel", root), p, 0.04);
+      counter($("#stepsBig"), fmtInt(v == null ? null : v * grow(p, 0.06, 0.3))); pop($("#stepsTag"), p, 0.3);
       b(p, 0.35); if (D.best_day) pop(best, p, 0.62);
     };
   } },
-  sleep: { dur: 7, mood: "night", build(root) {
+  sleep: { dur: 7, build(root) {
     const v = mean("sleep_h", B); tag($("#sleepTag"), M.sleep_h);
-    const b = bars($("#sleepBars"), "sleep_h", hm);
-    const more = $("#sleepMore"), items = [];
-    if (mean("sleep_segments", B) != null) items.push(`WAKE-UPS ${fmt("sleep_segments", mean("sleep_segments", B))} A NIGHT (WAS ${fmt("sleep_segments", mean("sleep_segments", A))})`);
-    if (mean("bedtime_h", B) != null) items.push(`BEDTIME ${clock(mean("bedtime_h", B))} (WAS ${clock(mean("bedtime_h", A))})`);
+    $("#sleepTitle").textContent = WD.sleep; $("#sleepUnit").textContent = WD.perNight;
+    const b = bars($("#sleepBars"), "sleep_h", hm), more = $("#sleepMore"), items = [];
+    if (mean("sleep_segments", B) != null) items.push(`Wake-ups ${fmt("sleep_segments", mean("sleep_segments", B))} a night (was ${fmt("sleep_segments", mean("sleep_segments", A))})`);
+    if (mean("bedtime_h", B) != null) items.push(`Bedtime ${clock(mean("bedtime_h", B))} (was ${clock(mean("bedtime_h", A))})`);
     const n = M.sleep_h && M.sleep_h[B] ? M.sleep_h[B].n : null;
-    if (n) items.push(`${n} NIGHTS RECORDED`);
-    more.innerHTML = items.map((s) => `<div class="vt" style="font-size:48px;margin:6px 0">${esc(s)}</div>`).join("");
+    if (n) items.push(`${n} nights recorded`);
+    more.innerHTML = items.map((s) => `<div class="line" style="font-size:46px;margin:6px 0">${esc(s)}</div>`).join("");
     if (!items.length) more.remove();
     return (p) => {
-      pop($(".row", root), p, 0); pop($(".box", root), p, 0.04);
-      $("#sleepBig").textContent = v == null ? "-" : hm(v * step(seg(p, 0.06, 0.3), 12)); pop($("#sleepTag"), p, 0.3);
+      pop($(".row", root), p, 0); pop($(".panel", root), p, 0.04);
+      counter($("#sleepBig"), v == null ? "-" : hm(v * grow(p, 0.06, 0.3))); pop($("#sleepTag"), p, 0.3);
       b(p, 0.35); if (items.length) pop(more, p, 0.62);
     };
   } },
-  heart: { dur: 6, mood: "day", build(root) {
+  heart: { dur: 6, build(root) {
+    $("#heartTitle").textContent = WD.heart;
     const box = $("#heartStats");
-    const items = [["sleeping_hrv", "SLEEPING HRV", "MS"], ["sleeping_hr", "SLEEPING HR", "BPM"], ["vitality", "ENERGY SCORE", "/100"]].filter(([k]) => mean(k, B) != null);
+    const items = [["sleeping_hrv", "Sleeping HRV", "ms"], ["sleeping_hr", "Sleeping HR", "bpm"], ["vitality", "Energy score", "/100"]].filter(([k]) => mean(k, B) != null);
     const nodes = items.map(([k, label, unit]) => {
       const m = M[k], r = document.createElement("div"); r.className = "stat";
-      r.innerHTML = `<canvas class="icon"></canvas><div><div class="n">${label}</div><div class="s">${PREV}: ${fmt(k, mean(k, A))} ${unit}</div></div><div style="text-align:right"><div class="v">${fmt(k, mean(k, B))}</div><div class="tag ${status(m)}" style="margin-top:12px;font-size:20px">${arrow(m)} ${esc(deltaText(m))}</div></div>`;
-      drawIcon($("canvas", r), k === "vitality" ? "star" : "heart", 6); box.appendChild(r); return r;
+      r.innerHTML = `<canvas class="icon"></canvas><div><div class="n">${label}</div><div class="s">${PREV}: ${fmt(k, mean(k, A))} ${unit}</div></div><div style="text-align:right"><div class="v">${fmt(k, mean(k, B))}</div><div class="tag ${status(m)}" style="margin-top:12px;font-size:0.8em">${arrow(m)} ${esc(deltaText(m))}</div></div>`;
+      drawIcon($("canvas", r), k === "vitality" ? "star" : "heart"); box.appendChild(r); return r;
     });
-    if (!nodes.length) box.innerHTML = `<div class="vt">NO OVERNIGHT HEART DATA THIS MONTH.</div>`;
+    if (!nodes.length) box.innerHTML = `<div class="line">No overnight heart data this month.</div>`;
     return (p) => { pop($(".row", root), p, 0); pop(box, p, 0.04); nodes.forEach((n, i) => pop(n, p, 0.1 + i * 0.12)); };
   } },
-  actions: { dur: 5, mood: "dusk", build(root) {
-    const next = new Date(D.month.end + "T12:00:00"); next.setDate(next.getDate() + 1);
-    $("#questTitle").textContent = `${next.toLocaleDateString("en-US", { month: "short" }).toUpperCase()} QUESTS`;
+  actions: { dur: 5, build(root) {
+    $("#questTitle").textContent = WD.quests;
     const box = $("#questList");
     const nodes = (D.actions || []).slice(0, 3).map((a) => {
       const r = document.createElement("div"); r.className = "quest";
-      r.innerHTML = `<span class="chk"></span><div><h3>${esc(a.title).toUpperCase()}</h3>${a.target ? `<p>${esc(a.target)}</p>` : ""}</div>`;
+      r.innerHTML = `<span class="chk"></span><div><h3>${esc(a.title)}</h3>${a.target ? `<p>${esc(a.target)}</p>` : ""}</div>`;
       box.appendChild(r); return r;
     });
-    if (!nodes.length) box.innerHTML = `<div class="vt">ASK CLAUDE FOR THREE QUESTS.</div>`;
+    if (!nodes.length) box.innerHTML = `<div class="line">Ask Claude for three goals.</div>`;
     return (p) => { pop($(".row", root), p, 0); pop(box, p, 0.04); nodes.forEach((n, i) => pop(n, p, 0.12 + i * 0.12)); };
   } },
-  outro: { dur: 2, mood: "night", build(root) {
-    const d = new Date(D.month.end + "T12:00:00"); d.setDate(d.getDate() + 1);
-    $("#outroTitle").textContent = `SEE YOU IN ${d.toLocaleDateString("en-US", { month: "long" }).toUpperCase()}`;
+  outro: { dur: 2, build(root) {
+    $("#outroEyebrow").textContent = WD.outroEye; $("#outroTitle").textContent = WD.outro;
     return (p) => { pop($(".row", root), p, 0); pop($("#outroTitle"), p, 0.1); pop($("#outroNote"), p, 0.25); };
   } },
 };
@@ -289,49 +493,66 @@ const SCENES = {
 const timeline = [];
 (D.scenes || Object.keys(SCENES)).forEach((name) => {
   const def = SCENES[name], root = $(`[data-scene="${name}"]`);
-  if (def && root) timeline.push({ name, root, mood: def.mood, dur: def.dur, seek: def.build(root), text: (cap[name] || "").toUpperCase() });
+  if (def && root) timeline.push({ name, root, dur: def.dur, seek: def.build(root), text: cap[name] || "" });
 });
-{   // scale the scene lengths to the requested duration
-  const raw = timeline.reduce((s, x) => s + x.dur, 0), k = (D.duration_s || raw) / raw;
-  timeline.forEach((x) => { x.dur *= k; });
-}
+{ const raw = timeline.reduce((s, x) => s + x.dur, 0), k = (D.duration_s || raw) / raw; timeline.forEach((x) => { x.dur *= k; }); }
 let t0 = 0;
 timeline.forEach((x) => { x.start = t0; t0 += x.dur; });
 const DURATION = t0;
 $("#hudL").textContent = `${CUR} ${D.month.key.slice(0, 4)}`;
-const headline = (D.headline || "").toUpperCase();
+$("#hudR").textContent = WD.hud;
+$("#who").textContent = WD.who;
+const headline = D.headline || "";
+const W = $("#world"); [W.width, W.height] = TH.res;
+const G = W.getContext("2d");
+let lastScene = null, lastShown = 0;
 
 function seek(t) {
-  t = clamp(t, 0, DURATION - 1e-6);
+  t = clamp(t, 0, DURATION - 1e-6); T = t;
   let cur = timeline[0];
   timeline.forEach((x) => {
     const on = t >= x.start && t < x.start + x.dur;
     x.root.style.display = on ? "flex" : "none";
-    if (on) { cur = x; x.seek(clamp((t - x.start) / x.dur)); }
+    if (on) cur = x;
   });
-  world(t, cur.mood);
-  // the dialogue box types the scene's caption (the intro falls back to the headline)
+  if (cur !== lastScene) { cue("scene", cur.name); lastScene = cur; lastShown = 0; }
+  cur.seek(clamp((t - cur.start) / cur.dur));
+  G.save(); TH.world(G, t, TH.moods ? TH.moods[cur.name] : null); G.restore();
   const text = cur.text || (cur.name === "intro" ? headline : "");
   const shown = Math.floor(clamp((t - cur.start - 0.25) * 32, 0, text.length));
+  if (shown > lastShown && text[shown - 1] !== " ") cue("type");
+  lastShown = shown;
   $("#dlgText").textContent = text.slice(0, shown);
   $("#dialog").style.visibility = text ? "visible" : "hidden";
   $("#dialog .more").style.visibility = shown >= text.length && Math.floor(t * 2.5) % 2 === 0 ? "visible" : "hidden";
 }
 window.seek = seek;
 window.DURATION = DURATION;
+window.collectCues = (fps) => {
+  REC = []; lastScene = null;
+  timeline.forEach((x) => $$("*", x.root).forEach((n) => { n._on = false; }));
+  for (let i = 0; i < Math.floor(DURATION * fps); i++) seek(i / fps);
+  const out = REC; REC = null;
+  return { theme: NAME, duration: DURATION, scenes: timeline.map((x) => [x.name, x.start]), cues: out };
+};
 
 /* ------------------------------------------------------------ playback (browser only) */
 const RENDER = location.hash === "#render";
 if (RENDER) document.documentElement.classList.add("render");
-function fit() { $("#stage").style.transform = `scale(${RENDER ? 1 : Math.min(innerWidth / 1080, innerHeight / 1920)})`; }
+function fit() { $("#stage").style.transform = `translate(-50%, -50%) scale(${RENDER ? 1 : Math.min(innerWidth / 1080, innerHeight / 1920)})`; }
 addEventListener("resize", fit); fit();
-
+const sfx = $("#sfx");
+if (D.audio) sfx.src = D.audio;
 let playing = false, pos = 0, last = null;
 const scrub = $("#scrub");
-function setPlaying(on) { playing = on; $("#play").textContent = on ? "PAUSE" : "PLAY"; }
+function setPlaying(on) {
+  playing = on; $("#play").textContent = on ? "PAUSE" : "PLAY";
+  if (!D.audio) return;
+  if (on) { sfx.currentTime = pos; sfx.play().catch(() => {}); } else sfx.pause();
+}
 function tick(now) {
   if (playing) {
-    pos += last == null ? 0 : (now - last) / 1000;
+    pos = D.audio && !sfx.paused && !sfx.ended ? sfx.currentTime : pos + (last == null ? 0 : (now - last) / 1000);
     if (pos >= DURATION) { pos = DURATION; setPlaying(false); }
   }
   last = now;
@@ -343,7 +564,7 @@ function tick(now) {
 $("#start").onclick = () => { $("#start").remove(); pos = 0; setPlaying(true); };
 $("#play").onclick = () => { if (pos >= DURATION) pos = 0; setPlaying(!playing); };
 $("#restart").onclick = () => { pos = 0; setPlaying(true); };
-scrub.oninput = () => { pos = scrub.value / 1000 * DURATION; };
+scrub.oninput = () => { pos = scrub.value / 1000 * DURATION; if (D.audio) sfx.currentTime = pos; };
 addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); ($("#start") || $("#play")).click(); } });
 
 Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]).then(() => {

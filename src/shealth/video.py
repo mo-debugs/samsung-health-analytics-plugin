@@ -9,17 +9,20 @@ Everything runs on your machine.
 from __future__ import annotations
 
 import argparse
+import base64
 import calendar
 import html
 import json
 import os
 import shutil
 import subprocess
+import tempfile
 from datetime import date, datetime, timedelta
 from importlib.resources import files
 from pathlib import Path
 
 from . import analytics as an
+from . import sfx
 
 HTML_OUT = an.HOME / "highlights.html"
 MP4_OUT = an.HOME / "highlights.mp4"
@@ -31,6 +34,23 @@ VIDEO_METRICS = ["steps", "active_min", "workout_min", "distance_km", "sleep_h",
                  "sleep_segments", "bedtime_h", "wake_h", "sleeping_hr", "sleeping_hrv", "vitality"]
 STORY_KEYS = ("headline", "subtitle", "captions", "actions", "trip_labels")
 SCENES = ("intro", "steps", "sleep", "heart", "actions", "outro")
+# Looks for the video. Each has its own world, icons, words and non-music sound effects.
+THEMES = {
+    "retro": "16-bit handheld RPG: pixel world, quests, chiptune-style blips (no tunes)",
+    "space": "Mission Control: starfield, telemetry panels, radio static and beeps",
+    "match": "Matchday: floodlit stadium, LED scoreboard, crowd and referee whistle",
+    "news": "Newsroom: breaking-news plates, ticker, whooshes and teletype clacks",
+    "notes": "Field Notes: hand-drawn notebook, page flips, pencil scratches, desk clock",
+}
+OUTRO = {"retro": "Game saved.", "space": "Transmission ends.", "match": "Full time.",
+         "news": "That's the news.", "notes": "Notebook closed."}
+GOALS = {"retro": "quests", "space": "objectives", "match": "points in the game plan", "news": "things to watch",
+         "notes": "to-dos"}
+
+
+def default_theme() -> str:
+    t = os.environ.get("SHEALTH_VIDEO_THEME", "retro")
+    return t if t in THEMES else "retro"
 
 
 
@@ -55,8 +75,11 @@ def _period(key: str) -> dict:
     return {**p, "key": key, "label": start.strftime("%B %Y"), "month_name": start.strftime("%B"), "days_in_month": end.day}
 
 
-def build_payload(month: str | None = None, story: dict | None = None) -> dict:
+def build_payload(month: str | None = None, story: dict | None = None, theme: str | None = None) -> dict:
     """Everything the highlights video shows. month: YYYY-MM, default the latest complete month."""
+    theme = theme or default_theme()
+    if theme not in THEMES:
+        raise ValueError(f"unknown theme {theme!r}, choose one of {', '.join(THEMES)}")
     key = month or default_month()
     try:
         start, _ = _month_bounds(key)
@@ -97,6 +120,7 @@ def build_payload(month: str | None = None, story: dict | None = None) -> dict:
     return {
         "generated_at": datetime.now().isoformat(timespec="minutes"),
         "duration_s": DURATION_S,
+        "theme": theme,
         "month": {k: cur[k] for k in ("key", "name", "label", "month_name", "start", "end", "days_in_month")},
         "prev": {k: prev[k] for k in ("key", "name", "label", "month_name", "start", "end", "days_in_month")},
         "compare": cmp,
@@ -174,9 +198,10 @@ def auto_story(payload: dict) -> dict:
     heads.sort(reverse=True)
     headline = f"{cur}: {heads[0][1]}." if heads else f"{cur}: a steady month."
     cap["intro"] = f"{cur} vs {prev}. {heads[0][1] + '.' if heads else 'A steady month.'}"
-    cap["outro"] = "Game saved."
+    theme = payload.get("theme") if payload.get("theme") in THEMES else "retro"
+    cap["outro"] = OUTRO[theme]
     if acts:
-        cap["actions"] = f"{len(acts[:3])} quests for next month."
+        cap["actions"] = f"{len(acts[:3])} {GOALS[theme]} for next month."
     return {"headline": headline, "captions": cap, "actions": acts[:3]}
 
 
@@ -201,7 +226,41 @@ def _ffmpeg() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def render_mp4(html_path: Path, out: Path = MP4_OUT, fps: int = 30) -> Path:
+def _browser(pw):
+    launch = {"executable_path": os.environ["SHEALTH_CHROMIUM"]} if os.environ.get("SHEALTH_CHROMIUM") else {}
+    return pw.chromium.launch(**launch)
+
+
+def _open(browser, html_path: Path):
+    page = browser.new_page(viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1)
+    page.goto(html_path.resolve().as_uri() + "#render")
+    page.wait_for_function("window.__ready === true", timeout=30_000)
+    return page
+
+
+def collect_cues(html_path: Path, fps: int = 30) -> dict:
+    """Step the page once without drawing frames and return its sound cues."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        browser = _browser(pw)
+        cues = _open(browser, html_path).evaluate(f"window.collectCues({fps})")
+        browser.close()
+    return cues
+
+
+def add_sound(payload: dict, html_out: Path, wav: Path, fps: int = 30) -> Path:
+    """Synthesize the theme's sound effects from the page's cues, keep them as `wav` (for the MP4)
+    and embed them in the page as a small MP3 so the artifact plays them too."""
+    wav = sfx.synth(collect_cues(html_out, fps), wav)
+    mp3 = wav.with_suffix(".mp3")
+    subprocess.run([_ffmpeg(), "-y", "-loglevel", "error", "-i", str(wav), "-c:a", "libmp3lame", "-b:a", "64k", str(mp3)], check=True)
+    payload["audio"] = "data:audio/mpeg;base64," + base64.b64encode(mp3.read_bytes()).decode()
+    mp3.unlink()
+    render_html(payload, html_out)
+    return wav
+
+
+def render_mp4(html_path: Path, out: Path = MP4_OUT, fps: int = 30, audio: Path | None = None) -> Path:
     """Step a headless Chromium through the page's timeline and encode an H.264 MP4 that
     messaging apps (WhatsApp, Signal, Telegram) accept as a video."""
     try:
@@ -211,16 +270,15 @@ def render_mp4(html_path: Path, out: Path = MP4_OUT, fps: int = 30) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".partial.mp4")
     cmd = [_ffmpeg(), "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(fps), "-c:v", "mjpeg", "-i", "-"]
+    if audio:
+        cmd += ["-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "96k", "-shortest"]
     cmd += ["-c:v", "libx264", "-profile:v", "main", "-preset", "medium", "-crf", "23", "-pix_fmt", "yuv420p",
             "-movflags", "+faststart", str(tmp)]
     enc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    launch = {"executable_path": os.environ["SHEALTH_CHROMIUM"]} if os.environ.get("SHEALTH_CHROMIUM") else {}
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(**launch)
-            page = browser.new_page(viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1)
-            page.goto(html_path.resolve().as_uri() + "#render")
-            page.wait_for_function("window.__ready === true", timeout=30_000)
+            browser = _browser(pw)
+            page = _open(browser, html_path)
             total = page.evaluate("window.DURATION")
             for i in range(int(total * fps)):
                 page.evaluate(f"window.seek({i / fps})")
@@ -235,13 +293,25 @@ def render_mp4(html_path: Path, out: Path = MP4_OUT, fps: int = 30) -> Path:
     return out
 
 
-def render(payload: dict, html_out: Path = HTML_OUT, mp4_out: Path | None = MP4_OUT, fps: int = 30) -> dict:
-    """Write the page and, optionally, the MP4."""
+def render(payload: dict, html_out: Path = HTML_OUT, mp4_out: Path | None = MP4_OUT, fps: int = 30,
+           sound: bool = True) -> dict:
+    """Write the page and, optionally, the MP4. With sound, both carry the theme's sound effects
+    (needs Playwright and ffmpeg; without them the page is written silent and `sound_error` says why)."""
     if not payload.get("actions"):  # no quests written: skip that scene rather than show a placeholder
         payload["scenes"] = [x for x in payload["scenes"] if x != "actions"]
-    out = {"html": render_html(payload, html_out), "duration_s": payload["duration_s"]}
-    if mp4_out:
-        out["mp4"] = render_mp4(out["html"], mp4_out, fps)
+    payload.setdefault("theme", default_theme())
+    payload.pop("audio", None)
+    out = {"html": render_html(payload, html_out), "duration_s": payload["duration_s"], "theme": payload["theme"]}
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = None
+        if sound:
+            try:
+                wav = add_sound(payload, html_out, Path(tmp) / "sfx.wav", fps)
+                out["sound"] = "sound effects (no music)"
+            except Exception as e:  # noqa: BLE001 - a silent video beats no video
+                out["sound_error"] = str(e) or type(e).__name__
+        if mp4_out:
+            out["mp4"] = render_mp4(out["html"], mp4_out, fps, wav)
     return out
 
 
@@ -253,6 +323,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--html", type=Path, default=HTML_OUT)
     p.add_argument("-o", "--out", type=Path, default=MP4_OUT)
     p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--theme", choices=list(THEMES), help="look and sound (default: $SHEALTH_VIDEO_THEME or retro): "
+                   + "; ".join(f"{k} = {v}" for k, v in THEMES.items()))
+    p.add_argument("--no-sound", action="store_true", help="leave out the sound effects")
     p.add_argument("--no-mp4", action="store_true", help="only write the animated HTML page")
     p.add_argument("--auto-story", action="store_true",
                    help="fill any missing headline, captions and quests from the numbers (no Claude needed)")
@@ -261,7 +334,9 @@ def main(argv: list[str] | None = None) -> None:
     if args.payload:
         payload = {**json.loads(args.payload.read_text()), **{k: v for k, v in story.items() if k in STORY_KEYS}}
     else:
-        payload = build_payload(args.month, story)
+        payload = build_payload(args.month, story, args.theme)
+    if args.theme:
+        payload["theme"] = args.theme
     if args.auto_story:
         auto = auto_story(payload)
         for k, v in auto.items():
@@ -269,7 +344,7 @@ def main(argv: list[str] | None = None) -> None:
                 payload[k] = {**v, **(payload.get(k) or {})}
             elif not payload.get(k):
                 payload[k] = v
-    for k, v in render(payload, args.html, None if args.no_mp4 else args.out, args.fps).items():
+    for k, v in render(payload, args.html, None if args.no_mp4 else args.out, args.fps, not args.no_sound).items():
         print(f"{k}: {v}")
 
 

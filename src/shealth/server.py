@@ -267,27 +267,31 @@ def render_dashboard(actions: list[dict], headline: str | None = None, subtitle:
 # ---------------------------------------------------------------- monthly video
 
 @tool
-def video_payload(month: str | None = None) -> dict:
+def video_payload(month: str | None = None, theme: str | None = None) -> dict:
     """Everything the monthly highlights video shows: one month (YYYY-MM, default the latest complete month)
-    against the month before, home days only. Read this before writing the video story."""
-    return video.build_payload(month)
+    against the month before, home days only. Read this before writing the video story.
+    theme (retro, space, match, news, notes) only sets the tone of the words you write."""
+    return video.build_payload(month, theme=theme)
 
 
 @tool
 def render_video(actions: list[dict], headline: str | None = None, captions: dict | None = None,
-                 trip_labels: list[dict] | None = None, month: str | None = None,
-                 mp4: bool = True, return_html: bool = False) -> dict:
-    """Render the ~30 second retro (16-bit RPG) monthly highlights: an animated HTML page and, with
-    mp4=True, a silent 1080x1920 H.264 MP4 that WhatsApp accepts. Scenes: intro, steps, sleep, heart, actions, outro.
+                 trip_labels: list[dict] | None = None, month: str | None = None, theme: str | None = None,
+                 sound: bool = True, mp4: bool = True, return_html: bool = False) -> dict:
+    """Render the ~30 second monthly highlights: an animated HTML page and, with mp4=True, a
+    1080x1920 H.264 MP4 that WhatsApp accepts. Scenes: intro, steps, sleep, heart, actions, outro.
+    theme: retro (16-bit RPG, default), space (Mission Control), match (Matchday scoreboard),
+    news (Newsroom broadcast) or notes (hand-drawn Field Notes). sound: the theme's sound effects
+    (never music) in the page and the MP4.
     headline: at most 8 words. captions: per scene, the line typed in the dialogue box (at most 10 words, digits ok).
-    actions: 3 quests of {title, target}; title at most 6 words, target measurable from next month's export.
+    actions: 3 goals of {title, target}; title at most 6 words, target measurable from next month's export.
     The MP4 takes about a minute. Returns the paths; publish the HTML as an artifact."""
     story = {"actions": actions, "headline": headline, "captions": captions, "trip_labels": trip_labels}
-    payload = video.build_payload(month, story)
+    payload = video.build_payload(month, story, theme)
     try:
-        res = video.render(payload, mp4_out=video.MP4_OUT if mp4 else None)
+        res = video.render(payload, mp4_out=video.MP4_OUT if mp4 else None, sound=sound)
     except RuntimeError as e:  # no browser or ffmpeg: still give the page
-        res = video.render(payload, mp4_out=None)
+        res = video.render(payload, mp4_out=None, sound=False)
         res["mp4_error"] = str(e)
     out = {k: (str(v.resolve()) if isinstance(v, Path) else v) for k, v in res.items()}
     paths = [v.resolve() for v in res.values() if isinstance(v, Path)]

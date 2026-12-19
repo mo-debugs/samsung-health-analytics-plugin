@@ -105,6 +105,24 @@ def test_pipeline(export, monkeypatch, tmp_path):
     auto = video.auto_story(vp)
     assert auto["captions"]["steps"].startswith("Steps")
     assert len(auto["actions"]) <= 3 and auto["headline"].startswith("March")
+    assert vp["theme"] == "retro" and auto["captions"]["outro"] == "Game saved."
+    news = video.build_payload("2025-03", theme="news")
+    assert news["theme"] == "news" and video.auto_story(news)["captions"]["outro"] == "That's the news."
+    with pytest.raises(ValueError):
+        video.build_payload("2025-03", theme="disco")
+
+    # sound effects: deterministic, the right length, never louder than full scale
+    import wave
+    from shealth import sfx
+    cues = {"theme": "match", "duration": 3, "cues": [[0, "scene", "intro"], [0.5, "pop", None], [1, "tick", None],
+                                                      [1.02, "tick", None], [1.5, "type", None]]}
+    a, b = sfx.synth(cues, tmp_path / "a.wav"), sfx.synth(cues, tmp_path / "b.wav")
+    assert a.read_bytes() == b.read_bytes()
+    with wave.open(str(a)) as w:
+        assert w.getnframes() == 3 * sfx.SR and w.getnchannels() == 1
+    for theme in sfx.THEMES:
+        sfx.synth({**cues, "theme": theme}, tmp_path / f"{theme}.wav")
+    assert set(sfx.THEMES) == set(video.THEMES)
 
 def test_refresh_from_inbox(export, monkeypatch, tmp_path):
     from shealth import pipeline
