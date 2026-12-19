@@ -233,3 +233,18 @@ def test_auto_story():
     assert s["headline"] == "Steps: 20% lower in B than A."
     assert [a["metric"] for a in s["actions"]] == ["steps", "bedtime_h"]  # no action on noise
     assert s["actions"][0]["target"] == "9,000" and s["actions"][1]["target"] == "23:45"
+
+
+def test_export_freshness(tmp_path):
+    import zipfile
+    from shealth import inbox as ib
+    z = tmp_path / "samsunghealth_me_20261023230600.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("samsunghealth_me_20261023230600/com.samsung.shealth.sleep.20261023230600.csv", "x")
+    f = ib.freshness(z, today=date(2026, 12, 19))
+    assert (f["exported_on"], f["age_days"], f["fresh"]) == ("2026-10-23", 57, False)
+    assert ib.freshness(z, today=date(2026, 10, 30))["fresh"] is True
+    plain = tmp_path / "SamsungH.zip"  # renamed: the CSV names inside still carry the date
+    with zipfile.ZipFile(plain, "w") as f:
+        f.writestr("com.samsung.shealth.sleep.20261023230600.csv", "x")
+    assert ib.export_date(plain) == date(2026, 10, 23)
