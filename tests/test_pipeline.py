@@ -89,6 +89,11 @@ def test_pipeline(export, monkeypatch, tmp_path):
     payload = json.loads(html.split("const D = ", 1)[1].split(";\nconst NS", 1)[0])
     assert payload["headline"] == "test"
     assert "unknown_key" not in payload
+    # the user's own look: $SHEALTH_HOME/report.css lands after the THEME block
+    monkeypatch.setattr(an, "HOME", tmp_path)
+    (tmp_path / "report.css").write_text(":root { --bg: #fff; }")
+    themed = dashboard.render(dashboard.build_payload(), tmp_path / "t.html").read_text()
+    assert themed.index(":root { --bg: #fff; }") > themed.index("end of THEME block")
 
     # monthly highlights video: payload + animated page (the MP4 step needs a browser, so it is not run here)
     from shealth import video

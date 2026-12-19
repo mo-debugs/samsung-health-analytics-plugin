@@ -36,6 +36,8 @@ Each refresh writes these files to `~/.samsung-health/`:
 | `report-quarter.html` (and `-month`, `-half`, `-year`) | The same report for each period you chose at setup: the latest full quarter against the one before, and so on |
 | `highlights-quarter.mp4` (and `-half`, `-year`) | The video for each longer period you chose, made once the period is complete |
 
+**Your own look.** The report is drawn as e-ink on grid paper. To change it, put CSS in `~/.samsung-health/report.css`, for example `:root { --bg: #fff; --paper-line: transparent; --p1: #345; }`. It is added after the theme block at the top of `src/shealth/templates/dashboard.html`, which lists every color and font, so it wins and survives plugin updates. Or ask Claude to change it for you.
+
 ### Keeping it cheap
 
 All numbers are computed locally in Python. Words are the only thing a model could write, and you choose how:
