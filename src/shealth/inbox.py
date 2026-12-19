@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
+from datetime import date, datetime
 import zipfile
 from pathlib import Path
 
@@ -30,6 +32,37 @@ PARTIAL = (".tmp", ".part", ".partial", ".crdownload", ".download", ".!sync", ".
 SKIP_DIRS = {"raw", "inbox"}
 # in Downloads, only look at zips this recent: older ones were loaded already or are not wanted
 DOWNLOADS_MAX_AGE_DAYS = 120
+# an export older than this is "not fresh": ask the user before loading it
+FRESH_DAYS = 14
+_STAMP = re.compile(r"(20\d{2})(\d{2})(\d{2})\d{6}")
+
+
+def export_date(p: Path) -> date:
+    """When the export was made on the phone: the YYYYMMDDhhmmss stamp Samsung puts in the export's
+    folder and CSV names, else the file's modified time."""
+    names = [p.name]
+    try:
+        if p.is_file() and p.suffix == ".zip":
+            with zipfile.ZipFile(p) as z:
+                names += z.namelist()[:50]
+        elif p.is_dir():
+            names += [f.name for _, f in zip(range(50), p.rglob("com.samsung.*.csv"))]
+    except (zipfile.BadZipFile, OSError):
+        pass
+    stamps = []
+    for n in names:
+        for m in _STAMP.finditer(n):
+            try:
+                stamps.append(date(int(m[1]), int(m[2]), int(m[3])))
+            except ValueError:
+                pass
+    return max(stamps) if stamps else datetime.fromtimestamp(_mtime(p)).date()
+
+
+def freshness(p: Path, today: date | None = None) -> dict:
+    d = export_date(p)
+    age = ((today or date.today()) - d).days
+    return {"export": p.name, "exported_on": d.isoformat(), "age_days": age, "fresh": age <= FRESH_DAYS}
 
 
 def home() -> Path:

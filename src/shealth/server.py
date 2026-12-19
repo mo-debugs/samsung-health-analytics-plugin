@@ -58,10 +58,17 @@ def setup_inbox() -> dict:
     folder. ~/Downloads is always checked too. Returns the folder and the phone steps to tell the user."""
     path, provider = ib.resolve(create=True)
     found = pipeline.find_newest(path, also=(an.HOME,), downloads=True)
-    return {"inbox": str(path), "provider": provider, "cloud_drives": [n for n, _ in ib.cloud_roots()],
-            "phone_steps": ib.share_hint(path, provider),
-            "export_waiting": found.name if found else None,
-            "next": "Tell the user phone_steps in one or two lines. If export_waiting is set, call ingest_export with no path."}
+    out = {"inbox": str(path), "provider": provider, "cloud_drives": [n for n, _ in ib.cloud_roots()],
+           "phone_steps": ib.share_hint(path, provider),
+           "export_waiting": found.name if found else None,
+           "next": "Tell the user phone_steps in one or two lines. If export_waiting is set, call ingest_export with no path."}
+    if found:
+        out["export_freshness"] = ib.freshness(found)
+        if not out["export_freshness"]["fresh"]:
+            out["next"] = (f"The waiting export ({found.name}) was made on {out['export_freshness']['exported_on']}, "
+                           f"{out['export_freshness']['age_days']} days ago. Tell the user, recommend a fresh export with "
+                           "phone_steps, and load the old one only if they say so (ingest_export with accept_old=true).")
+    return out
 
 
 @tool
@@ -77,9 +84,11 @@ def preferences(video_theme: str | None = None, video_every: list[str] | None = 
 
 
 @tool
-def ingest_export(path: str = "") -> dict:
+def ingest_export(path: str = "", accept_old: bool = False) -> dict:
     """Load a Samsung Health export (.zip or extracted folder) into the local database, replacing the old one.
     Takes about 10 seconds. With no path, loads the newest export in the inbox or ~/Downloads.
+    An export made more than 14 days ago is not loaded: the result says how old it is. Tell the user,
+    suggest a fresh export, and call again with accept_old=true only if they want the old data anyway.
     Re-run whenever the user downloads a fresh export."""
     if not path:
         found = pipeline.find_newest(pipeline.default_inbox(), also=(an.HOME,), downloads=True)
@@ -92,9 +101,17 @@ def ingest_export(path: str = "") -> dict:
         src = an.HOME / src  # e.g. "export.zip" dropped into the data folder
     if not src.exists():
         raise FileNotFoundError(f"{path} not found. In the dev container only the repo folder is visible: copy the export into data/ first.")
+    fresh = ib.freshness(src)
+    if not fresh["fresh"] and not accept_old:
+        inbox, provider = ib.resolve()
+        return {"status": "not loaded: old export", **fresh, "phone_steps": ib.share_hint(inbox, provider),
+                "next": f"Do not analyse yet. Tell the user this export is from {fresh['exported_on']} "
+                        f"({fresh['age_days']} days ago), so the last {fresh['age_days']} days are missing. Recommend a "
+                        "fresh export (phone_steps). Only if the user says the old data is fine, call ingest_export "
+                        "again with accept_old=true."}
     result = ingest(src, an.DB_PATH)
     t = an.trips()
-    return {**result, "trips_detected": len(t["trips"]), "away_days": t["away_days"],
+    return {**result, "export_freshness": fresh, "trips_detected": len(t["trips"]), "away_days": t["away_days"],
             "periods": [p["name"] for p in an.load_periods()],
             "next": "Ask the user what they want to compare (two periods, e.g. before/after a move or a new job). "
                     "Without periods.toml the default is the last 90 days vs the 90 days before."}
@@ -234,8 +251,14 @@ def refresh_from_inbox(cadence: str = "monthly", video: bool = True) -> dict:
     brief = json.loads(Path(res["highlights"]).read_text())
     top = sorted((m for m in brief["metrics"].values() if m["d"] is not None and m["better"] != "neutral"),
                  key=lambda m: abs(m["d"]), reverse=True)[:3]
-    return {k: res[k] for k in ("status", "last_day", "dashboard", "video") if k in res} | {
+    out = {k: res[k] for k in ("status", "last_day", "dashboard", "video") if k in res} | {
         "periods": brief["periods"], "biggest_changes": top, "headline": brief["story"].get("headline")}
+    fresh = ib.freshness(Path(res["export"]))
+    if not fresh["fresh"]:
+        out["warning"] = (f"This export was made on {fresh['exported_on']} ({fresh['age_days']} days ago): say so first "
+                          "and suggest a fresh export with phone_steps.")
+        out["phone_steps"] = ib.share_hint(inbox, provider)
+    return out
 
 
 @tool
